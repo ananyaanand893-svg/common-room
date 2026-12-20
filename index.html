@@ -1014,7 +1014,8 @@ const profList=()=>{try{return JSON.parse(localStorage.getItem('cr_profiles')||'
 const profSave=a=>{try{localStorage.setItem('cr_profiles',JSON.stringify(a));}catch(e){}};
 const PEMO=['🦁','🦉','🦊','🐼','🐸','🐙','🦄','🐝','🌸','🌙','⭐','📚','🎧','🎨','⚡','🍀'];
 /* cloud details: from config.js, a link, or entered once on this device */
-function cloudCfg(){const w=window.CR_CLOUD;if(w&&w.url&&(w.anonKey||w.anon))return{url:String(w.url).replace(/\/$/,''),anon:w.anonKey||w.anon,fixed:true};try{const c=JSON.parse(localStorage.getItem('cr_cloudcfg')||'null');if(c&&c.url&&c.anon)return c;}catch(e){}return null;}
+const CR_BUILTIN={"url": "", "anon": ""};
+function cloudCfg(){if(CR_BUILTIN.url&&CR_BUILTIN.anon)return{url:CR_BUILTIN.url,anon:CR_BUILTIN.anon,fixed:true};try{const r=JSON.parse(localStorage.getItem('cr_remotecfg')||'null');if(r&&r.url&&r.anon)return{url:r.url,anon:r.anon,fixed:true};}catch(e){}const w=window.CR_CLOUD;if(w&&w.url&&(w.anonKey||w.anon))return{url:String(w.url).replace(/\/$/,''),anon:w.anonKey||w.anon,fixed:true};try{const c=JSON.parse(localStorage.getItem('cr_cloudcfg')||'null');if(c&&c.url&&c.anon)return c;}catch(e){}return null;}
 function saveCloudCfg(url,anon){try{localStorage.setItem('cr_cloudcfg',JSON.stringify({url:url.replace(/\/$/,''),anon}));}catch(e){}}
 async function gateCloudSignup(cfg,email,pw){
  const r=await fetch(cfg.url+'/auth/v1/signup',{method:'POST',headers:{apikey:cfg.anon,'Content-Type':'application/json'},body:JSON.stringify({email,password:pw})});
@@ -1142,7 +1143,7 @@ create policy "Only you can see and change your row"
   on public.commonroom for all
   using (auth.uid() = user_id) with check (auth.uid() = user_id);`;
 const CS={state:'',busy:false,again:false,last:'',tm:null};
-const cloudOn=()=>!!(S&&S.cloud&&S.cloud.refresh&&S.cloud.url);
+const cloudOn=()=>{if(S&&S.cloud&&CR_BUILTIN.url&&S.cloud.url!==CR_BUILTIN.url){S.cloud.url=CR_BUILTIN.url;S.cloud.anon=CR_BUILTIN.anon;}return!!(S&&S.cloud&&S.cloud.refresh&&S.cloud.url);};
 function cloudSig(){const o={};Object.keys(S).forEach(k=>{if(!DEVKEYS.includes(k))o[k]=S[k];});return JSON.stringify(o);}
 /* In the installed Claude desktop app, web requests to Supabase go through curl on this computer
    (the app's own window can't reach other websites). Everywhere else, normal fetch. */
@@ -1160,6 +1161,15 @@ async function netFetch(url,opt){
   cp.on('exit',code=>{if(code!==0)return fin(rej,new TypeError(code===7||code===6?'Failed to fetch':'curl exited with '+code));const i=out.lastIndexOf('\n'),status=+out.slice(i+1)||0,text=out.slice(0,i);fin(res,{ok:status>=200&&status<300,status,json:async()=>JSON.parse(text||'null'),text:async()=>text});});
   (opt.body!=null?cp.stdin.write(String(opt.body)).then(()=>cp.stdin.end()):cp.stdin.end()).catch(e=>fin(rej,lErr(e)));
  });
+}
+async function deskLoadCfg(){
+ if(!deskCloud()||(CR_BUILTIN.url&&CR_BUILTIN.anon))return false;
+ try{const r=await netFetch(APP_URL+'config.js?t='+Date.now(),{});if(!r.ok)return false;const t=await r.text();
+  const u=(t.match(/url\s*:\s*["']([^"']+)["']/)||[])[1],k=(t.match(/anonKey\s*:\s*["']([^"']+)["']/)||[])[1];
+  if(!u||!k||!/^https:\/\//.test(u))return false;
+  const nu={url:u.replace(/\/$/,''),anon:k},old=localStorage.getItem('cr_remotecfg');
+  localStorage.setItem('cr_remotecfg',JSON.stringify(nu));return old!==JSON.stringify(nu);
+ }catch(e){return false;}
 }
 async function sbFetch(path,opt,auth){const c=S.cloud;const h=Object.assign({apikey:c.anon,'Content-Type':'application/json'},opt&&opt.headers||{});if(auth)h.Authorization='Bearer '+c.access;const r=await netFetch(c.url.replace(/\/$/,'')+path,Object.assign({},opt,{headers:h}));let j=null;try{j=await r.json();}catch(e){}if(!r.ok)throw{status:r.status,msg:(j&&(j.msg||j.error_description||j.message||j.error))||('Error '+r.status)};return j;}
 async function sbAuthed(path,opt){
@@ -1192,14 +1202,15 @@ function deskCloudCard(){
  if(LST.perm!=='granted')return`<div class="card" id="cloudcard"><h2>☁️ Sign in &amp; sync</h2><p style="margin-top:0">Sign in with the same email and password as your phone to share your notes. First, allow this app to connect to your cloud (the same permission Local AI uses).</p><div class="hrow"><button class="pri" data-a="dcperm">Allow access</button>${LST.perm==='denied'?'<button class="btn" data-a="lpermmanage">Open permissions</button>':''}</div></div>`;
  return cloudCard();
 }
-A.dcperm=async()=>{try{await DESK.permissions.request(['full-access']);}catch(e){}await localStatus();render();};
+setTimeout(()=>{deskLoadCfg().then(ch=>{if(ch&&S)render();}).catch(()=>{});},1200);
+A.dcperm=async()=>{try{await DESK.permissions.request(['full-access']);}catch(e){}await localStatus();await deskLoadCfg();render();};
 function cloudCard(){
  const c=S.cloud||{};
- if(cloudOn())return`<div class="card" id="cloudcard"><h2>☁️ Cloud sync</h2><p style="margin-top:0">Signed in as <b>${esc(c.email||'')}</b>. Your notes, cards, plans and tasks sync between your devices.</p><p class="cloudst" id="cloudst">${esc(CS.state||'')}</p><div class="fit ok" style="margin:10px 0"><b>📲 Link another device</b><p class="mut small" style="margin:4px 0 8px">Open this link on your computer, tablet or another phone (send it to yourself by email or chat), then sign in with <b>${esc(c.email||'')}</b> and your cloud password.</p><div class="lout" style="word-break:break-all;margin-top:0">${esc((CRSA?location.origin+location.pathname:APP_URL)+'#link='+linkEncode({u:c.url,k:c.anon}))}</div><p style="margin:8px 0 0"><button class="btn" data-a="copylink">📋 Copy link</button></p></div>
+ if(cloudOn())return`<div class="card" id="cloudcard"><h2>☁️ Cloud sync</h2><p style="margin-top:0">Signed in as <b>${esc(c.email||'')}</b>. Your notes, cards, plans and tasks sync between your devices.</p><p class="cloudst" id="cloudst">${esc(CS.state||'')}</p>${(cloudCfg()||{}).fixed?'<p class="mut small">On any other device, just sign in with this email and password.</p>':`<div class="fit ok" style="margin:10px 0"><b>📲 Link another device</b><p class="mut small" style="margin:4px 0 8px">Open this link on your computer, tablet or another phone (send it to yourself by email or chat), then sign in with <b>${esc(c.email||'')}</b> and your cloud password.</p><div class="lout" style="word-break:break-all;margin-top:0">${esc((CRSA?location.origin+location.pathname:APP_URL)+'#link='+linkEncode({u:c.url,k:c.anon}))}</div><p style="margin:8px 0 0"><button class="btn" data-a="copylink">📋 Copy link</button></p></div>`}
  <div class="hrow"><button class="btn" data-a="cloudnow">↻ Sync now</button><button class="btn" data-a="cloudout">Sign out of the cloud</button></div><p class="mut small">Uploaded files and pictures stay on each device. Your data lives in your own Supabase project.</p></div>`;
- return`<div class="card" id="cloudcard"><h2>☁️ Cloud sync <small class="mut" style="font-family:var(--ui);font-weight:400">optional</small></h2><p class="mut small" style="margin-top:0">Sign in with email to keep your phone, tablet and computer in step. It uses a free Supabase project that you create and own.</p>
- <details class="help"><summary>One-time setup (about 5 minutes)</summary><ol class="mut small" style="padding-left:18px"><li>Create a free account at <a href="https://supabase.com" target="_blank" rel="noopener">supabase.com</a> and click <b>New project</b>.</li><li>Open <b>SQL Editor</b>, paste this and press <b>Run</b>:<pre class="sql">${esc(CSQL)}</pre><button class="btn" data-a="copysql">📋 Copy</button></li><li>Open <b>Project Settings → API</b> and copy the <b>Project URL</b> and the <b>anon public</b> key into the boxes below.</li><li>Use the same URL and key on each of your devices, and sign in with the same email.</li></ol></details>
- <form id="cloudform" class="frm" style="grid-template-columns:1fr"><label>Got a link from your phone? Paste it here<input name="link" placeholder="https://…#link=…" data-i="cloudlink"></label><label>Project URL<input name="url" value="${esc(c.url||(cloudCfg()||{}).url||'')}" placeholder="https://xxxx.supabase.co" required></label><label>Anon public key<input name="anon" value="${esc(c.anon||(cloudCfg()||{}).anon||'')}" placeholder="eyJ…" required></label><label>Email<input name="email" type="email" value="${esc(c.email||(PROF&&(PROF.email||PROF.cloudEmail))||'')}" autocomplete="email" required></label><label>Password<input name="pw" type="password" autocomplete="current-password" required minlength="6"></label>
+ return`<div class="card" id="cloudcard"><h2>☁️ Cloud sync <small class="mut" style="font-family:var(--ui);font-weight:400">optional</small></h2><p class="mut small" style="margin-top:0">${(cloudCfg()||{}).fixed?'Sign in with your email to keep your phone, tablet and computer in step.':'Sign in with email to keep your phone, tablet and computer in step. It uses a free Supabase project that you create and own.'}</p>
+ ${(cloudCfg()||{}).fixed?'':`<details class="help"><summary>One-time setup (about 5 minutes)</summary><ol class="mut small" style="padding-left:18px"><li>Create a free account at <a href="https://supabase.com" target="_blank" rel="noopener">supabase.com</a> and click <b>New project</b>.</li><li>Open <b>SQL Editor</b>, paste this and press <b>Run</b>:<pre class="sql">${esc(CSQL)}</pre><button class="btn" data-a="copysql">📋 Copy</button></li><li>Open <b>Project Settings → API</b> and copy the <b>Project URL</b> and the <b>anon public</b> key into the boxes below.</li><li>Use the same URL and key on each of your devices, and sign in with the same email.</li></ol></details>`}
+ <form id="cloudform" class="frm" style="grid-template-columns:1fr">${(cloudCfg()||{}).fixed?`<input type="hidden" name="link" value=""><input type="hidden" name="url" value="${esc(cloudCfg().url)}"><input type="hidden" name="anon" value="${esc(cloudCfg().anon)}">`:`<label>Got a link from your phone? Paste it here<input name="link" placeholder="https://…#link=…" data-i="cloudlink"></label><label>Project URL<input name="url" value="${esc(c.url||(cloudCfg()||{}).url||'')}" placeholder="https://xxxx.supabase.co" required></label><label>Anon public key<input name="anon" value="${esc(c.anon||(cloudCfg()||{}).anon||'')}" placeholder="eyJ…" required></label>`}<label>Email<input name="email" type="email" value="${esc(c.email||(PROF&&(PROF.email||PROF.cloudEmail))||'')}" autocomplete="email" required></label><label>Password<input name="pw" type="password" autocomplete="current-password" required minlength="6"></label>
  <div class="hrow"><button class="pri" name="go" value="in">Sign in</button><button class="btn" name="go" value="up">Create account</button></div><p class="cloudst" id="cloudst">${esc(CS.state||'')}</p></form></div>`;
 }
 document.addEventListener('submit',async e=>{if(e.target.id!=='cloudform')return;e.preventDefault();const f=e.target,how=(e.submitter&&e.submitter.value)||'in';
