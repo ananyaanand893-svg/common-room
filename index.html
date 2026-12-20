@@ -745,7 +745,6 @@ pre.sql{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);b
 <button id="fvx" class="btn" data-a="fview">☰ Show menu</button>
 <div id="toast" role="status" aria-live="polite"></div>
 <div id="tint"></div><div id="ruler"></div>
-<script src="config.js"></script>
 <script>window.CR_STANDALONE=true;
 if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
 <script>
@@ -1015,7 +1014,7 @@ const profSave=a=>{try{localStorage.setItem('cr_profiles',JSON.stringify(a));}ca
 const PEMO=['🦁','🦉','🦊','🐼','🐸','🐙','🦄','🐝','🌸','🌙','⭐','📚','🎧','🎨','⚡','🍀'];
 /* cloud details: from config.js, a link, or entered once on this device */
 const CR_BUILTIN={"url": "", "anon": ""};
-function cloudCfg(){if(CR_BUILTIN.url&&CR_BUILTIN.anon)return{url:CR_BUILTIN.url,anon:CR_BUILTIN.anon,fixed:true};try{const r=JSON.parse(localStorage.getItem('cr_remotecfg')||'null');if(r&&r.url&&r.anon)return{url:r.url,anon:r.anon,fixed:true};}catch(e){}const w=window.CR_CLOUD;if(w&&w.url&&(w.anonKey||w.anon))return{url:String(w.url).replace(/\/$/,''),anon:w.anonKey||w.anon,fixed:true};try{const c=JSON.parse(localStorage.getItem('cr_cloudcfg')||'null');if(c&&c.url&&c.anon)return c;}catch(e){}return null;}
+function cloudCfg(){if(CR_BUILTIN.url&&CR_BUILTIN.anon)return{url:CR_BUILTIN.url,anon:CR_BUILTIN.anon,fixed:true};const w=window.CR_CLOUD;if(w&&w.url&&(w.anonKey||w.anon))return{url:String(w.url).replace(/\/$/,''),anon:w.anonKey||w.anon,fixed:true};try{const c=JSON.parse(localStorage.getItem('cr_cloudcfg')||'null');if(c&&c.url&&c.anon)return c;}catch(e){}return null;}
 function saveCloudCfg(url,anon){try{localStorage.setItem('cr_cloudcfg',JSON.stringify({url:url.replace(/\/$/,''),anon}));}catch(e){}}
 async function gateCloudSignup(cfg,email,pw){
  const r=await fetch(cfg.url+'/auth/v1/signup',{method:'POST',headers:{apikey:cfg.anon,'Content-Type':'application/json'},body:JSON.stringify({email,password:pw})});
@@ -1162,15 +1161,6 @@ async function netFetch(url,opt){
   (opt.body!=null?cp.stdin.write(String(opt.body)).then(()=>cp.stdin.end()):cp.stdin.end()).catch(e=>fin(rej,lErr(e)));
  });
 }
-async function deskLoadCfg(){
- if(!deskCloud()||(CR_BUILTIN.url&&CR_BUILTIN.anon))return false;
- try{const r=await netFetch(APP_URL+'config.js?t='+Date.now(),{});if(!r.ok)return false;const t=await r.text();
-  const u=(t.match(/url\s*:\s*["']([^"']+)["']/)||[])[1],k=(t.match(/anonKey\s*:\s*["']([^"']+)["']/)||[])[1];
-  if(!u||!k||!/^https:\/\//.test(u))return false;
-  const nu={url:u.replace(/\/$/,''),anon:k},old=localStorage.getItem('cr_remotecfg');
-  localStorage.setItem('cr_remotecfg',JSON.stringify(nu));return old!==JSON.stringify(nu);
- }catch(e){return false;}
-}
 async function sbFetch(path,opt,auth){const c=S.cloud;const h=Object.assign({apikey:c.anon,'Content-Type':'application/json'},opt&&opt.headers||{});if(auth)h.Authorization='Bearer '+c.access;const r=await netFetch(c.url.replace(/\/$/,'')+path,Object.assign({},opt,{headers:h}));let j=null;try{j=await r.json();}catch(e){}if(!r.ok)throw{status:r.status,msg:(j&&(j.msg||j.error_description||j.message||j.error))||('Error '+r.status)};return j;}
 async function sbAuthed(path,opt){
  if(!S.cloud.access||Date.now()>(S.cloud.exp||0)-60000){const j=await sbFetch('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:JSON.stringify({refresh_token:S.cloud.refresh})});Object.assign(S.cloud,{access:j.access_token,refresh:j.refresh_token,exp:Date.now()+j.expires_in*1000});}
@@ -1202,8 +1192,7 @@ function deskCloudCard(){
  if(LST.perm!=='granted')return`<div class="card" id="cloudcard"><h2>☁️ Sign in &amp; sync</h2><p style="margin-top:0">Sign in with the same email and password as your phone to share your notes. First, allow this app to connect to your cloud (the same permission Local AI uses).</p><div class="hrow"><button class="pri" data-a="dcperm">Allow access</button>${LST.perm==='denied'?'<button class="btn" data-a="lpermmanage">Open permissions</button>':''}</div></div>`;
  return cloudCard();
 }
-setTimeout(()=>{deskLoadCfg().then(ch=>{if(ch&&S)render();}).catch(()=>{});},1200);
-A.dcperm=async()=>{try{await DESK.permissions.request(['full-access']);}catch(e){}await localStatus();await deskLoadCfg();render();};
+A.dcperm=async()=>{try{await DESK.permissions.request(['full-access']);}catch(e){}await localStatus();render();};
 function cloudCard(){
  const c=S.cloud||{};
  if(cloudOn())return`<div class="card" id="cloudcard"><h2>☁️ Cloud sync</h2><p style="margin-top:0">Signed in as <b>${esc(c.email||'')}</b>. Your notes, cards, plans and tasks sync between your devices.</p><p class="cloudst" id="cloudst">${esc(CS.state||'')}</p>${(cloudCfg()||{}).fixed?'<p class="mut small">On any other device, just sign in with this email and password.</p>':`<div class="fit ok" style="margin:10px 0"><b>📲 Link another device</b><p class="mut small" style="margin:4px 0 8px">Open this link on your computer, tablet or another phone (send it to yourself by email or chat), then sign in with <b>${esc(c.email||'')}</b> and your cloud password.</p><div class="lout" style="word-break:break-all;margin-top:0">${esc((CRSA?location.origin+location.pathname:APP_URL)+'#link='+linkEncode({u:c.url,k:c.anon}))}</div><p style="margin:8px 0 0"><button class="btn" data-a="copylink">📋 Copy link</button></p></div>`}
