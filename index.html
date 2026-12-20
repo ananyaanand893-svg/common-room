@@ -731,6 +731,7 @@ pre.sql{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);b
   <nav id="nav"></nav>
   <div class="sp"></div>
   <div id="profchip" class="side-tools" style="align-items:center;justify-content:space-between;font-size:.9rem"></div>
+  <div id="cloudside"></div>
   <a class="buddy" id="buddy" href="#familiars" hidden></a>
   <a class="mini" href="#timer">⏳ <span id="mt">25:00</span></a>
   <div class="side-tools"><button class="btn" data-a="themetoggle" title="Switch light or dark mode"><span class="tmi">🌙</span> <span class="tml">Dark</span></button><button class="btn" data-a="fview" title="Hide the menu to cut distractions">⤢ Focus</button></div>
@@ -1100,7 +1101,7 @@ A.profpw=()=>modal({title:'Change password',ok:'Change',fields:[{k:'old',label:'
  const salt=b64e(crypto.getRandomValues(new Uint8Array(16))),k=await deriveKeys(v.pw,salt,250000);PROF.salt=salt;PROF.iters=250000;PROF.check=k.check;CRKEY=k.key;
  profSave(profList().map(x=>x.id===PROF.id?Object.assign(x,{salt,iters:250000,check:k.check}):x));await saveNow();try{const ses=await idb('kv','readonly',s=>s.get('session'));if(ses)await idb('kv','readwrite',s=>s.put({pid:PROF.id,key:k.key},'session'));}catch(e){}toast('Password changed 🔒');}});
 A.profdel=async()=>{if(!await ask('Delete your profile “'+PROF.name+'” and all its data on this device? This can’t be undone.','Delete'))return;const id=PROF.id;profSave(profList().filter(x=>x.id!==id));try{localStorage.removeItem('cr_state_'+id);await idb('kv','readwrite',s=>s.delete('state_'+id));await idb('kv','readwrite',s=>s.delete('session'));}catch(e){}location.reload();};
-function updProf(){const e=$('#profchip');if(e&&PROF)e.innerHTML=`<span>${esc(PROF.emoji||'🦁')} ${esc(PROF.name)}</span><button class="btn" data-a="signout" title="Sign out">🔒 Sign out</button>`;}
+function updProf(){const e=$('#profchip');if(e&&PROF){const cs=$('#cloudside');if(cs)cs.innerHTML=cloudOn()?`<a class="buddy" href="#settings" data-a="gocloud">☁️ Syncing as ${esc((S.cloud||{}).email||'')}</a>`:'<button class="pri" data-a="gocloud" style="width:100%">☁️ Sign in to sync devices</button>';}if(e&&PROF)e.innerHTML=`<span>${esc(PROF.emoji||'🦁')} ${esc(PROF.name)}</span><button class="btn" data-a="signout" title="Sign out">🔒 Sign out</button>`;}
 
 /* ================= CLOUD SYNC (optional, your own Supabase project) ================= */
 const CSQL=`create table public.commonroom (
@@ -1120,7 +1121,8 @@ async function sbAuthed(path,opt){
  if(!S.cloud.access||Date.now()>(S.cloud.exp||0)-60000){const j=await sbFetch('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:JSON.stringify({refresh_token:S.cloud.refresh})});Object.assign(S.cloud,{access:j.access_token,refresh:j.refresh_token,exp:Date.now()+j.expires_in*1000});}
  return sbFetch(path,opt,true);
 }
-function cloudLabel(t){CS.state=t;const e=$('#cloudst');if(e)e.textContent=t;}
+A.gocloud=()=>{go('settings');setTimeout(()=>{const c=$('#cloudcard');if(c){c.scrollIntoView({block:'start',behavior:'smooth'});const i=$('#cloudform input[name=url]');if(i&&!i.value)i.focus();else{const em=$('#cloudform input[name=email]');if(em)em.focus();}}},120);};
+function cloudLabel(t){setTimeout(()=>{try{updProf();}catch(e){}},0);CS.state=t;const e=$('#cloudst');if(e)e.textContent=t;}
 async function cloudPull(first){
  if(!cloudOn())return;cloudLabel('☁️ Checking the cloud…');
  try{const rows=await sbAuthed('/rest/v1/commonroom?select=data,updated_at&user_id=eq.'+S.cloud.uid,{method:'GET'});
@@ -1142,9 +1144,9 @@ function cloudSoon(){if(!cloudOn())return;clearTimeout(CS.tm);CS.tm=setTimeout(c
 window.addEventListener('online',()=>{if(cloudOn())cloudPull();});
 function cloudCard(){
  const c=S.cloud||{};
- if(cloudOn())return`<div class="card"><h2>☁️ Cloud sync</h2><p style="margin-top:0">Signed in as <b>${esc(c.email||'')}</b>. Your notes, cards, plans and tasks sync between your devices.</p><p class="cloudst" id="cloudst">${esc(CS.state||'')}</p><div class="fit ok" style="margin:10px 0"><b>📲 Link another device</b><p class="mut small" style="margin:4px 0 8px">Open this link on your computer, tablet or another phone (send it to yourself by email or chat), then sign in with <b>${esc(c.email||'')}</b> and your cloud password.</p><div class="lout" style="word-break:break-all;margin-top:0">${esc(location.origin+location.pathname+'#link='+linkEncode({u:c.url,k:c.anon}))}</div><p style="margin:8px 0 0"><button class="btn" data-a="copylink">📋 Copy link</button></p></div>
+ if(cloudOn())return`<div class="card" id="cloudcard"><h2>☁️ Cloud sync</h2><p style="margin-top:0">Signed in as <b>${esc(c.email||'')}</b>. Your notes, cards, plans and tasks sync between your devices.</p><p class="cloudst" id="cloudst">${esc(CS.state||'')}</p><div class="fit ok" style="margin:10px 0"><b>📲 Link another device</b><p class="mut small" style="margin:4px 0 8px">Open this link on your computer, tablet or another phone (send it to yourself by email or chat), then sign in with <b>${esc(c.email||'')}</b> and your cloud password.</p><div class="lout" style="word-break:break-all;margin-top:0">${esc(location.origin+location.pathname+'#link='+linkEncode({u:c.url,k:c.anon}))}</div><p style="margin:8px 0 0"><button class="btn" data-a="copylink">📋 Copy link</button></p></div>
  <div class="hrow"><button class="btn" data-a="cloudnow">↻ Sync now</button><button class="btn" data-a="cloudout">Sign out of the cloud</button></div><p class="mut small">Uploaded files and pictures stay on each device. Your data lives in your own Supabase project.</p></div>`;
- return`<div class="card"><h2>☁️ Cloud sync <small class="mut" style="font-family:var(--ui);font-weight:400">optional</small></h2><p class="mut small" style="margin-top:0">Sign in with email to keep your phone, tablet and computer in step. It uses a free Supabase project that you create and own.</p>
+ return`<div class="card" id="cloudcard"><h2>☁️ Cloud sync <small class="mut" style="font-family:var(--ui);font-weight:400">optional</small></h2><p class="mut small" style="margin-top:0">Sign in with email to keep your phone, tablet and computer in step. It uses a free Supabase project that you create and own.</p>
  <details class="help"><summary>One-time setup (about 5 minutes)</summary><ol class="mut small" style="padding-left:18px"><li>Create a free account at <a href="https://supabase.com" target="_blank" rel="noopener">supabase.com</a> and click <b>New project</b>.</li><li>Open <b>SQL Editor</b>, paste this and press <b>Run</b>:<pre class="sql">${esc(CSQL)}</pre><button class="btn" data-a="copysql">📋 Copy</button></li><li>Open <b>Project Settings → API</b> and copy the <b>Project URL</b> and the <b>anon public</b> key into the boxes below.</li><li>Use the same URL and key on each of your devices, and sign in with the same email.</li></ol></details>
  <form id="cloudform" class="frm" style="grid-template-columns:1fr"><label>Project URL<input name="url" value="${esc(c.url||'')}" placeholder="https://xxxx.supabase.co" required></label><label>Anon public key<input name="anon" value="${esc(c.anon||'')}" placeholder="eyJ…" required></label><label>Email<input name="email" type="email" value="${esc(c.email||'')}" autocomplete="email" required></label><label>Password<input name="pw" type="password" autocomplete="current-password" required minlength="6"></label>
  <div class="hrow"><button class="pri" name="go" value="in">Sign in</button><button class="btn" name="go" value="up">Create account</button></div><p class="cloudst" id="cloudst">${esc(CS.state||'')}</p></form></div>`;
@@ -3364,6 +3366,7 @@ const slider=(k,label,min,max,step,fmt)=>`<label class="sl"><span>${label}</span
 const SLFMT={lh:v=>(+v).toFixed(2),ls:v=>v>0?'+'+(+v).toFixed(2):'normal',ws:v=>v>0?'+'+(+v).toFixed(2):'normal'};
 VIEWS.settings=m=>{
  m.innerHTML=`<h1>⚙️ Settings</h1><p class="sub">Make it feel comfortable. Every brain works differently, so change anything until it feels right for you.</p>
+ ${CRSA?'':'<div class="card"><h2>📱 Sign in &amp; sync across devices</h2><p class="mut" style="margin-top:0">This copy runs inside Claude and saves on this device. To sign in and share notes between your phone, tablet and laptop, use the app version:</p><p style="margin:0"><a class="pri btn" href="https://ananyaanand893-svg.github.io/common-room/" target="_blank" rel="noopener">Open the sign-in version ↗</a></p><p class="mut small">Moving your notes there: Save backup below, then on the app’s sign-in screen choose 📦 Restore from a backup file.</p></div>'}
  ${CRSA&&PROF?`<div class="card"><h2>👤 Your profile</h2><p style="margin-top:0">${esc(PROF.emoji||'🦁')} <b>${esc(PROF.name)}</b> · your data on this device is encrypted with your password 🔒</p><div class="hrow"><button class="btn" data-a="profedit">Edit name &amp; icon</button><button class="btn" data-a="profpw">Change password</button><button class="btn" data-a="signout">🔒 Sign out</button><button class="btn danger" data-a="profdel">Delete profile</button></div></div>${cloudCard()}`:''}
  <div class="card"><h2>Quick setups</h2><p class="mut small" style="margin-top:0">One tap to try a bundle of settings. You can still fine-tune everything below.</p>
   <div class="opt">${Object.entries(PRESETS).map(([k,p])=>`<button class="preset" data-a="preset" data-p="${k}">${p.n}<small>${p.d}</small></button>`).join('')}</div></div>
