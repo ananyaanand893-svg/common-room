@@ -1144,7 +1144,24 @@ create policy "Only you can see and change your row"
 const CS={state:'',busy:false,again:false,last:'',tm:null};
 const cloudOn=()=>!!(S&&S.cloud&&S.cloud.refresh&&S.cloud.url);
 function cloudSig(){const o={};Object.keys(S).forEach(k=>{if(!DEVKEYS.includes(k))o[k]=S[k];});return JSON.stringify(o);}
-async function sbFetch(path,opt,auth){const c=S.cloud;const h=Object.assign({apikey:c.anon,'Content-Type':'application/json'},opt&&opt.headers||{});if(auth)h.Authorization='Bearer '+c.access;const r=await fetch(c.url.replace(/\/$/,'')+path,Object.assign({},opt,{headers:h}));let j=null;try{j=await r.json();}catch(e){}if(!r.ok)throw{status:r.status,msg:(j&&(j.msg||j.error_description||j.message||j.error))||('Error '+r.status)};return j;}
+/* In the installed Claude desktop app, web requests to Supabase go through curl on this computer
+   (the app's own window can't reach other websites). Everywhere else, normal fetch. */
+const APP_URL='https://ananyaanand893-svg.github.io/common-room/';
+const deskCloud=()=>!CRSA&&typeof hasDesk==='function'&&hasDesk();
+async function netFetch(url,opt){
+ opt=opt||{};if(!deskCloud())return fetch(url,opt);
+ const args=['-s','-X',opt.method||'GET',url,'-w','\n%{http_code}'];
+ Object.entries(opt.headers||{}).forEach(([k,v])=>args.push('-H',k+': '+v));
+ if(opt.body!=null)args.push('--data-binary','@-');
+ return new Promise((res,rej)=>{let cp;try{cp=DESK.childProcess.spawn('curl',args);}catch(e){return rej(lErr(e));}
+  let out='',done=false;const fin=(f,v)=>{if(!done){done=true;f(v);}};
+  cp.stdout.on('data',c=>{out+=c;});cp.stderr.on('data',()=>{});
+  cp.on('error',e=>fin(rej,lErr(e)));
+  cp.on('exit',code=>{if(code!==0)return fin(rej,new TypeError(code===7||code===6?'Failed to fetch':'curl exited with '+code));const i=out.lastIndexOf('\n'),status=+out.slice(i+1)||0,text=out.slice(0,i);fin(res,{ok:status>=200&&status<300,status,json:async()=>JSON.parse(text||'null'),text:async()=>text});});
+  (opt.body!=null?cp.stdin.write(String(opt.body)).then(()=>cp.stdin.end()):cp.stdin.end()).catch(e=>fin(rej,lErr(e)));
+ });
+}
+async function sbFetch(path,opt,auth){const c=S.cloud;const h=Object.assign({apikey:c.anon,'Content-Type':'application/json'},opt&&opt.headers||{});if(auth)h.Authorization='Bearer '+c.access;const r=await netFetch(c.url.replace(/\/$/,'')+path,Object.assign({},opt,{headers:h}));let j=null;try{j=await r.json();}catch(e){}if(!r.ok)throw{status:r.status,msg:(j&&(j.msg||j.error_description||j.message||j.error))||('Error '+r.status)};return j;}
 async function sbAuthed(path,opt){
  if(!S.cloud.access||Date.now()>(S.cloud.exp||0)-60000){const j=await sbFetch('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:JSON.stringify({refresh_token:S.cloud.refresh})});Object.assign(S.cloud,{access:j.access_token,refresh:j.refresh_token,exp:Date.now()+j.expires_in*1000});}
  return sbFetch(path,opt,true);
@@ -1170,26 +1187,33 @@ async function cloudPush(){
 }
 function cloudSoon(){if(!cloudOn())return;clearTimeout(CS.tm);CS.tm=setTimeout(cloudPush,3000);}
 window.addEventListener('online',()=>{if(cloudOn())cloudPull();});
+function deskCloudCard(){
+ if(!deskCloud())return'<div class="card"><h2>📱 Sign in &amp; sync across devices</h2><p class="mut" style="margin-top:0">Signing in with your email works in the <b>installed</b> Claude desktop app (Install as app), or in the app version:</p><p style="margin:0"><a class="pri btn" href="'+APP_URL+'" target="_blank" rel="noopener">Open the sign-in version ↗</a></p><p class="mut small">Moving your notes there: Save backup below, then on the app’s sign-in screen choose 📦 Restore a backup.</p></div>';
+ if(LST.perm!=='granted')return`<div class="card" id="cloudcard"><h2>☁️ Sign in &amp; sync</h2><p style="margin-top:0">Sign in with the same email and password as your phone to share your notes. First, allow this app to connect to your cloud (the same permission Local AI uses).</p><div class="hrow"><button class="pri" data-a="dcperm">Allow access</button>${LST.perm==='denied'?'<button class="btn" data-a="lpermmanage">Open permissions</button>':''}</div></div>`;
+ return cloudCard();
+}
+A.dcperm=async()=>{try{await DESK.permissions.request(['full-access']);}catch(e){}await localStatus();render();};
 function cloudCard(){
  const c=S.cloud||{};
- if(cloudOn())return`<div class="card" id="cloudcard"><h2>☁️ Cloud sync</h2><p style="margin-top:0">Signed in as <b>${esc(c.email||'')}</b>. Your notes, cards, plans and tasks sync between your devices.</p><p class="cloudst" id="cloudst">${esc(CS.state||'')}</p><div class="fit ok" style="margin:10px 0"><b>📲 Link another device</b><p class="mut small" style="margin:4px 0 8px">Open this link on your computer, tablet or another phone (send it to yourself by email or chat), then sign in with <b>${esc(c.email||'')}</b> and your cloud password.</p><div class="lout" style="word-break:break-all;margin-top:0">${esc(location.origin+location.pathname+'#link='+linkEncode({u:c.url,k:c.anon}))}</div><p style="margin:8px 0 0"><button class="btn" data-a="copylink">📋 Copy link</button></p></div>
+ if(cloudOn())return`<div class="card" id="cloudcard"><h2>☁️ Cloud sync</h2><p style="margin-top:0">Signed in as <b>${esc(c.email||'')}</b>. Your notes, cards, plans and tasks sync between your devices.</p><p class="cloudst" id="cloudst">${esc(CS.state||'')}</p><div class="fit ok" style="margin:10px 0"><b>📲 Link another device</b><p class="mut small" style="margin:4px 0 8px">Open this link on your computer, tablet or another phone (send it to yourself by email or chat), then sign in with <b>${esc(c.email||'')}</b> and your cloud password.</p><div class="lout" style="word-break:break-all;margin-top:0">${esc((CRSA?location.origin+location.pathname:APP_URL)+'#link='+linkEncode({u:c.url,k:c.anon}))}</div><p style="margin:8px 0 0"><button class="btn" data-a="copylink">📋 Copy link</button></p></div>
  <div class="hrow"><button class="btn" data-a="cloudnow">↻ Sync now</button><button class="btn" data-a="cloudout">Sign out of the cloud</button></div><p class="mut small">Uploaded files and pictures stay on each device. Your data lives in your own Supabase project.</p></div>`;
  return`<div class="card" id="cloudcard"><h2>☁️ Cloud sync <small class="mut" style="font-family:var(--ui);font-weight:400">optional</small></h2><p class="mut small" style="margin-top:0">Sign in with email to keep your phone, tablet and computer in step. It uses a free Supabase project that you create and own.</p>
  <details class="help"><summary>One-time setup (about 5 minutes)</summary><ol class="mut small" style="padding-left:18px"><li>Create a free account at <a href="https://supabase.com" target="_blank" rel="noopener">supabase.com</a> and click <b>New project</b>.</li><li>Open <b>SQL Editor</b>, paste this and press <b>Run</b>:<pre class="sql">${esc(CSQL)}</pre><button class="btn" data-a="copysql">📋 Copy</button></li><li>Open <b>Project Settings → API</b> and copy the <b>Project URL</b> and the <b>anon public</b> key into the boxes below.</li><li>Use the same URL and key on each of your devices, and sign in with the same email.</li></ol></details>
- <form id="cloudform" class="frm" style="grid-template-columns:1fr"><label>Project URL<input name="url" value="${esc(c.url||(cloudCfg()||{}).url||'')}" placeholder="https://xxxx.supabase.co" required></label><label>Anon public key<input name="anon" value="${esc(c.anon||(cloudCfg()||{}).anon||'')}" placeholder="eyJ…" required></label><label>Email<input name="email" type="email" value="${esc(c.email||(PROF&&(PROF.email||PROF.cloudEmail))||'')}" autocomplete="email" required></label><label>Password<input name="pw" type="password" autocomplete="current-password" required minlength="6"></label>
+ <form id="cloudform" class="frm" style="grid-template-columns:1fr"><label>Got a link from your phone? Paste it here<input name="link" placeholder="https://…#link=…" data-i="cloudlink"></label><label>Project URL<input name="url" value="${esc(c.url||(cloudCfg()||{}).url||'')}" placeholder="https://xxxx.supabase.co" required></label><label>Anon public key<input name="anon" value="${esc(c.anon||(cloudCfg()||{}).anon||'')}" placeholder="eyJ…" required></label><label>Email<input name="email" type="email" value="${esc(c.email||(PROF&&(PROF.email||PROF.cloudEmail))||'')}" autocomplete="email" required></label><label>Password<input name="pw" type="password" autocomplete="current-password" required minlength="6"></label>
  <div class="hrow"><button class="pri" name="go" value="in">Sign in</button><button class="btn" name="go" value="up">Create account</button></div><p class="cloudst" id="cloudst">${esc(CS.state||'')}</p></form></div>`;
 }
 document.addEventListener('submit',async e=>{if(e.target.id!=='cloudform')return;e.preventDefault();const f=e.target,how=(e.submitter&&e.submitter.value)||'in';
- const url=f.url.value.trim().replace(/\/$/,''),anon=f.anon.value.trim(),email=f.email.value.trim(),pw=f.pw.value;
+ const url=f.url.value.trim().replace(/\/$/,''),anon=f.anon.value.trim(),email=f.email.value.trim(),pw=f.pw.value;if(!CRSA&&!deskCloud()){cloudLabel('Open the installed desktop app to sign in');return;}
  if(!/^https:\/\/.+/.test(url)){cloudLabel('The Project URL should start with https://');return;}
  S.cloud=Object.assign({},S.cloud||{},{url,anon,email});saveCloudCfg(url,anon);cloudLabel(how==='up'?'Creating your account…':'Signing in…');
  try{if(how==='up'){const j=await sbFetch('/auth/v1/signup',{method:'POST',body:JSON.stringify({email,password:pw})});if(!j||!j.access_token){cloudLabel('📧 Check your email to confirm your account, then press Sign in.');save();return;}Object.assign(S.cloud,{access:j.access_token,refresh:j.refresh_token,exp:Date.now()+j.expires_in*1000,uid:j.user.id});}
   else{const j=await sbFetch('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email,password:pw})});Object.assign(S.cloud,{access:j.access_token,refresh:j.refresh_token,exp:Date.now()+j.expires_in*1000,uid:j.user.id});}
   if(PROF){PROF.cloudEmail=email;profSave(profList().map(x=>x.id===PROF.id?Object.assign(x,{cloudEmail:email}):x));}save();render();toast('☁️ Signed in');cloudPull(true);}
- catch(err){cloudLabel('⚠️ '+(err&&err.msg||'Couldn’t reach Supabase. Check the URL, key and your internet.'));}
+ catch(err){cloudLabel('⚠️ '+(err&&err.status===400?'That email or password isn’t right.':err&&err.code==='local_perm'?'Allow access first (button above).':err&&err.msg||'Couldn’t reach Supabase. Check the URL, key and your internet.'));}
 });
 A.cloudnow=()=>cloudPull();
-A.copylink=async()=>{const c=S.cloud||{};const l=location.origin+location.pathname+'#link='+linkEncode({u:c.url,k:c.anon});try{await navigator.clipboard.writeText(l);toast('Link copied 📋 Send it to your other device');}catch(e){toast('Select the link text and copy it');}};
+I.cloudlink=el=>{const m=String(el.value).match(/#link=([\w\-]+)/);if(!m)return;const L=linkDecode(m[1]);if(!L)return;const f=el.form;f.url.value=L.u||'';f.anon.value=L.k||'';el.value='';toast('Cloud details filled in ✨ Now enter your email and password');f.email.focus();};
+A.copylink=async()=>{const c=S.cloud||{};const l=(CRSA?location.origin+location.pathname:APP_URL)+'#link='+linkEncode({u:c.url,k:c.anon});try{await navigator.clipboard.writeText(l);toast('Link copied 📋 Send it to your other device');}catch(e){toast('Select the link text and copy it');}};
 A.cloudout=async()=>{if(!await ask('Sign out of cloud sync on this device? Your notes stay here.','Sign out'))return;S.cloud={url:S.cloud.url,anon:S.cloud.anon,email:S.cloud.email};save();render();};
 A.copysql=async()=>{try{await navigator.clipboard.writeText(CSQL);toast('SQL copied 📋');}catch(e){toast('Select the text and copy it');}};
 
@@ -3394,7 +3418,7 @@ const slider=(k,label,min,max,step,fmt)=>`<label class="sl"><span>${label}</span
 const SLFMT={lh:v=>(+v).toFixed(2),ls:v=>v>0?'+'+(+v).toFixed(2):'normal',ws:v=>v>0?'+'+(+v).toFixed(2):'normal'};
 VIEWS.settings=m=>{
  m.innerHTML=`<h1>⚙️ Settings</h1><p class="sub">Make it feel comfortable. Every brain works differently, so change anything until it feels right for you.</p>
- ${CRSA?'':'<div class="card"><h2>📱 Sign in &amp; sync across devices</h2><p class="mut" style="margin-top:0">This copy runs inside Claude and saves on this device. To sign in and share notes between your phone, tablet and laptop, use the app version:</p><p style="margin:0"><a class="pri btn" href="https://ananyaanand893-svg.github.io/common-room/" target="_blank" rel="noopener">Open the sign-in version ↗</a></p><p class="mut small">Moving your notes there: Save backup below, then on the app’s sign-in screen choose 📦 Restore from a backup file.</p></div>'}
+ ${CRSA?'':deskCloudCard()}
  ${CRSA&&PROF?`<div class="card"><h2>👤 Your profile</h2><p style="margin-top:0">${esc(PROF.emoji||'🦁')} <b>${esc(PROF.name)}</b>${PROF.email||PROF.cloudEmail?' · '+esc(PROF.email||PROF.cloudEmail):' · <span class="over">add your email so you can sign in with it</span>'} · encrypted with your password 🔒</p><div class="hrow"><button class="btn" data-a="profedit">Edit name &amp; icon</button><button class="btn" data-a="profpw">Change password</button><button class="btn" data-a="signout">🔒 Sign out</button><button class="btn danger" data-a="profdel">Delete profile</button></div></div>${cloudCard()}`:''}
  <div class="card"><h2>Quick setups</h2><p class="mut small" style="margin-top:0">One tap to try a bundle of settings. You can still fine-tune everything below.</p>
   <div class="opt">${Object.entries(PRESETS).map(([k,p])=>`<button class="preset" data-a="preset" data-p="${k}">${p.n}<small>${p.d}</small></button>`).join('')}</div></div>
@@ -3495,7 +3519,7 @@ function appIcon(){
 async function desktopInit(){
  try{
   DESK=await window.claude?.use?.('desktop');if(!DESK)return;
-  if(DESK.app&&DESK.app.dock){DESK.app.dock.setIcon(appIcon()).catch(()=>{});return;}
+  if(DESK.app&&DESK.app.dock){DESK.app.dock.setIcon(appIcon()).catch(()=>{});localStatus().then(()=>{if(view.name==='settings')render();if(LST.perm==='granted'&&cloudOn())cloudPull();}).catch(()=>{});return;}
   const st=await DESK.install.state();const b=$('#inst');
   if(b&&(st==='available'||(st==='installed'&&DESK.install.open))){b.hidden=false;b.textContent=st==='installed'?'↗ Open the app':'⬇ Install as app';b.dataset.st=st;}
  }catch(e){}

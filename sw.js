@@ -1,5 +1,5 @@
-/* The Common Room: offline support. Version 20261220010538 */
-const CACHE = 'commonroom-20261220010538';
+/* The Common Room: offline support. Version 20261220135252 */
+const CACHE = 'commonroom-20261220135252';
 const CORE = ['./', 'index.html', 'config.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('commonroom-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
