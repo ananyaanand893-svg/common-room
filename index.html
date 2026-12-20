@@ -745,6 +745,7 @@ pre.sql{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);b
 <button id="fvx" class="btn" data-a="fview">☰ Show menu</button>
 <div id="toast" role="status" aria-live="polite"></div>
 <div id="tint"></div><div id="ruler"></div>
+<script src="config.js"></script>
 <script>window.CR_STANDALONE=true;
 if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
 <script>
@@ -1012,65 +1013,92 @@ async function decStr(s){if(typeof s!=='string')return s;if(!s.startsWith('enc1:
 const profList=()=>{try{return JSON.parse(localStorage.getItem('cr_profiles')||'[]');}catch(e){return[];}};
 const profSave=a=>{try{localStorage.setItem('cr_profiles',JSON.stringify(a));}catch(e){}};
 const PEMO=['🦁','🦉','🦊','🐼','🐸','🐙','🦄','🐝','🌸','🌙','⭐','📚','🎧','🎨','⚡','🍀'];
+/* cloud details: from config.js, a link, or entered once on this device */
+function cloudCfg(){const w=window.CR_CLOUD;if(w&&w.url&&(w.anonKey||w.anon))return{url:String(w.url).replace(/\/$/,''),anon:w.anonKey||w.anon,fixed:true};try{const c=JSON.parse(localStorage.getItem('cr_cloudcfg')||'null');if(c&&c.url&&c.anon)return c;}catch(e){}return null;}
+function saveCloudCfg(url,anon){try{localStorage.setItem('cr_cloudcfg',JSON.stringify({url:url.replace(/\/$/,''),anon}));}catch(e){}}
+async function gateCloudSignup(cfg,email,pw){
+ const r=await fetch(cfg.url+'/auth/v1/signup',{method:'POST',headers:{apikey:cfg.anon,'Content-Type':'application/json'},body:JSON.stringify({email,password:pw})});
+ let j=null;try{j=await r.json();}catch(e){}
+ if(!r.ok){const m=(j&&(j.msg||j.error_description||j.message))||('Cloud error '+r.status);const er=new Error(m);er.exists=/already|registered|exists/i.test(m);throw er;}
+ if(j&&j.access_token)return{url:cfg.url,anon:cfg.anon,email,access:j.access_token,refresh:j.refresh_token,exp:Date.now()+j.expires_in*1000,uid:j.user.id};
+ return null; /* needs email confirmation */
+}
+const emailOf=p=>String(p.email||p.cloudEmail||'').toLowerCase();
+const goodEmail=e=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
 function authGate(){return new Promise(async done=>{
- /* stay signed in on this device: the key is kept as a non-extractable key */
  try{const ses=await idb('kv','readonly',s=>s.get('session'));if(ses&&ses.pid&&ses.key){const p=profList().find(x=>x.id===ses.pid);if(p){PROF=p;CRKEY=ses.key;return done();}}}catch(e){}
+ if(LINKPRE&&LINKPRE.u&&LINKPRE.k)saveCloudCfg(LINKPRE.u,LINKPRE.k);
  const g=document.createElement('div');g.id='gate';g.setAttribute('role','dialog');g.setAttribute('aria-modal','true');g.setAttribute('aria-label','Sign in');document.body.append(g);
- let mode=LINKPRE?'cloud':profList().length?'pick':'new',pick=null,emo='🦁';
+ let mode=profList().some(p=>emailOf(p))||cloudCfg()?'signin':profList().length?'signin':'create',pick=null,emo='🦁',lastEmail='',note=LINKPRE?'✅ Cloud details added from your link. Sign in with your email and password.':'';
  const legacy=(()=>{try{return!!localStorage.getItem('commonroom_state');}catch(e){return false;}})();
- const draw=(err)=>{const ps=profList();
-  if(mode==='pick')g.innerHTML=`<div class="gbox"><div class="glogo">🏰</div><h1>The Common Room</h1><p class="gsub">Who’s studying?</p><div class="profs">${ps.map(p=>`<button type="button" class="prof${pick===p.id?' on':''}" data-p="${p.id}"><span>${esc(p.emoji||'🦁')}</span>${esc(p.name)}</button>`).join('')}</div>
-   ${pick?`<form id="gsign"><label>Password for ${esc((ps.find(p=>p.id===pick)||{}).name||'')}<input type="password" name="pw" autocomplete="current-password" required></label><label class="tg" style="color:var(--tx)"><input type="checkbox" name="keep" checked> Keep me signed in on this device</label><p class="gerr">${esc(err||'')}</p><button class="pri" style="width:100%">Sign in</button></form>`:''}
-   <div class="gfoot"><button type="button" class="btn" data-g="new">＋ New profile</button><button type="button" class="btn" data-g="cloud">☁️ Sign in with cloud sync</button>${pick?'<button type="button" class="ghost" data-g="forgot">Forgot password?</button>':''}</div></div>`;
-  else if(mode==='new')g.innerHTML=`<div class="gbox"><div class="glogo">🏰</div><h1>${ps.length?'New profile':'Welcome to The Common Room'}</h1><p class="gsub">Make your own private profile.</p><form id="gnew">
-   <label>Your name<input name="name" autocomplete="nickname" required maxlength="30"></label>
+ const keepBox='<label class="tg" style="color:var(--tx)"><input type="checkbox" name="keep" checked> Keep me signed in on this device</label>';
+ const draw=(err)=>{const ps=profList(),cfg=cloudCfg(),old=ps.filter(p=>!emailOf(p));
+  const cloudLine=cfg?`<p class="gnote">☁️ Cloud sync is on: use the same email and password on any device.${cfg.fixed?'':' <a href="#" data-g="cloudcfg" style="color:var(--ac)">Change</a>'}</p>`:`<p class="gnote">☁️ Want to sign in on your other devices too? <a href="#" data-g="cloudcfg" style="color:var(--ac)">Set up cloud sync</a></p>`;
+  if(mode==='signin')g.innerHTML=`<div class="gbox"><div class="glogo">🏰</div><h1>Sign in</h1><p class="gsub">Welcome back to The Common Room.</p>${note?`<p class="gnote" style="margin-top:0">${esc(note)}</p>`:''}<form id="gin">
+   <label>Email<input name="email" type="email" autocomplete="email" value="${esc(lastEmail)}" required></label>
+   <label>Password<input name="pw" type="password" autocomplete="current-password" required></label>${keepBox}
+   <p class="gerr">${esc(err||'')}</p><button class="pri" style="width:100%">Sign in</button></form>${cloudLine}
+   ${old.length?`<p class="gnote" style="margin-bottom:4px">Profiles on this device without an email:</p><div class="profs">${old.map(p=>`<button type="button" class="prof" data-p="${p.id}"><span>${esc(p.emoji||'🦁')}</span>${esc(p.name)}</button>`).join('')}</div>`:''}
+   <div class="gfoot"><button type="button" class="btn" data-g="create">＋ Create an account</button><button type="button" class="ghost" data-g="restore">📦 Restore a backup</button><button type="button" class="ghost" data-g="forgot">Forgot password?</button></div></div>`;
+  else if(mode==='create')g.innerHTML=`<div class="gbox"><div class="glogo">🏰</div><h1>Create your account</h1><p class="gsub">${cfg?'Your account works on all your devices.':'Your private study space on this device.'}</p><form id="gnew">
+   <label>Email<input name="email" type="email" autocomplete="email" value="${esc(lastEmail)}" required></label>
+   <label>Your name<input name="name" autocomplete="given-name" required maxlength="30"></label>
    <label>Pick an icon</label><div class="gem">${PEMO.map(x=>`<button type="button" class="${x===emo?'on':''}" data-e="${x}" aria-label="${x}">${x}</button>`).join('')}</div>
-   <label>Password<input type="password" name="pw" autocomplete="new-password" minlength="4" required></label>
+   <label>Password<input type="password" name="pw" autocomplete="new-password" minlength="6" required></label>
    <label>Password again<input type="password" name="pw2" autocomplete="new-password" required></label>
-   ${legacy&&!ps.length?'<label class="tg" style="color:var(--tx)"><input type="checkbox" name="imp" checked> Bring in the notes already on this device</label>':''}
-   <label class="tg" style="color:var(--tx)"><input type="checkbox" name="keep" checked> Keep me signed in on this device</label>
-   <p class="gerr">${esc(err||'')}</p><button class="pri" style="width:100%">Create profile</button></form>
-   <p class="gnote">🔒 Your password encrypts your notes on this device. Nobody, not even this app, can open them without it. If you forget it, the profile can’t be recovered, so pick something memorable.</p>
-   <div class="gfoot" style="flex-direction:column;align-items:stretch"><p class="gnote" style="margin:0">Already made an account on another device?</p><button type="button" class="btn" data-g="cloud">☁️ Sign in with cloud sync</button><button type="button" class="btn" data-g="restore">📦 Restore from a backup file</button>${ps.length?'<button type="button" class="ghost" data-g="pick">← Back</button>':''}</div></div>`;
-  else if(mode==='cloud'){const L=LINKPRE||{};g.innerHTML=`<div class="gbox"><div class="glogo">☁️</div><h1>Sign in with cloud sync</h1><p class="gsub">Use the cloud account you set up on your other device.</p><form id="gcloud">
-   ${L.u&&L.k?`<p class="gnote" style="margin-top:0">✅ Cloud details filled in from your link.</p><input type="hidden" name="url" value="${esc(L.u)}"><input type="hidden" name="anon" value="${esc(L.k)}">`:`<label>Project URL<input name="url" placeholder="https://xxxx.supabase.co" required></label><label>Anon public key<input name="anon" placeholder="eyJ…" required></label><p class="gnote" style="margin:4px 0 0">Tip: on your other device go to Settings → ☁️ Cloud sync → <b>Link another device</b> and open that link here instead. It fills these in for you.</p>`}
-   <label>Email<input name="email" type="email" autocomplete="email" required></label><label>Cloud password<input name="pw" type="password" autocomplete="current-password" required></label>
-   <label class="tg" style="color:var(--tx)"><input type="checkbox" name="keep" checked> Keep me signed in on this device</label>
-   <p class="gerr">${esc(err||'')}</p><button class="pri" style="width:100%">Sign in and sync</button></form>
-   <p class="gnote">Your cloud password also locks this device’s copy, so you only need one password.</p><div class="gfoot"><button type="button" class="ghost" data-g="${ps.length?'pick':'new'}">← Back</button></div></div>`;}
+   ${legacy&&!ps.length?'<label class="tg" style="color:var(--tx)"><input type="checkbox" name="imp" checked> Bring in the notes already on this device</label>':''}${keepBox}
+   <p class="gerr">${esc(err||'')}</p><button class="pri" style="width:100%">Create account</button></form>
+   <p class="gnote">🔒 Your password encrypts your notes on this device.${cfg?' It is also your cloud password.':''} If you forget it, this device’s copy can’t be unlocked${cfg?', but your cloud copy can be recovered by email':''}.</p>${cloudLine}
+   <div class="gfoot"><button type="button" class="ghost" data-g="signin">← I already have an account</button></div></div>`;
+  else if(mode==='legacy'){const p=ps.find(x=>x.id===pick)||{};g.innerHTML=`<div class="gbox"><div class="glogo">${esc(p.emoji||'🦁')}</div><h1>${esc(p.name||'')}</h1><p class="gsub">Sign in, then add your email in Settings → Your profile.</p><form id="gleg"><label>Password<input type="password" name="pw" autocomplete="current-password" required></label>${keepBox}<p class="gerr">${esc(err||'')}</p><button class="pri" style="width:100%">Sign in</button></form><div class="gfoot"><button type="button" class="ghost" data-g="signin">← Back</button><button type="button" class="ghost" data-g="forgot">Forgot password?</button></div></div>`;}
+  else if(mode==='cloudcfg'){const c=cfg||{};g.innerHTML=`<div class="gbox"><div class="glogo">☁️</div><h1>Set up cloud sync</h1><p class="gsub">Enter your Supabase details once on this device.</p><form id="gcfg"><label>Project URL<input name="url" value="${esc(c.url||'')}" placeholder="https://xxxx.supabase.co" required></label><label>Anon public key<input name="anon" value="${esc(c.anon||'')}" placeholder="eyJ… or sb_publishable_…" required></label><p class="gerr">${esc(err||'')}</p><button class="pri" style="width:100%">Save</button></form>
+   <p class="gnote">Find these in Supabase → Project Settings → API. Quicker: on a device that already syncs, open Settings → ☁️ Cloud sync → <b>Link another device</b> and open that link here.</p><div class="gfoot"><button type="button" class="ghost" data-g="signin">← Back</button></div></div>`;}
   else if(mode==='restore'){g.innerHTML=`<div class="gbox"><div class="glogo">📦</div><h1>Restore from a backup</h1><p class="gsub">On your other device: Settings → Backup → <b>Save backup</b>. Then choose that file here.</p><form id="grest">
    <label>Backup file<input type="file" name="file" accept=".json,application/json" required></label>
-   <label>Your name<input name="name" required maxlength="30"></label><label>New password for this device<input type="password" name="pw" autocomplete="new-password" minlength="4" required></label><label>Password again<input type="password" name="pw2" autocomplete="new-password" required></label>
-   <label class="tg" style="color:var(--tx)"><input type="checkbox" name="keep" checked> Keep me signed in on this device</label>
-   <p class="gerr">${esc(err||'')}</p><button class="pri" style="width:100%">Restore</button></form><div class="gfoot"><button type="button" class="ghost" data-g="${ps.length?'pick':'new'}">← Back</button></div></div>`;}
-  else if(mode==='forgot'){const p=ps.find(x=>x.id===pick);g.innerHTML=`<div class="gbox"><h1>Forgot your password?</h1><p class="gsub">Because your notes are encrypted with your password, they can’t be unlocked without it.</p><p>If you use ☁️ Cloud sync, make a new profile and sign in to the cloud there to get your work back. Otherwise you can delete <b>${esc(p?p.name:'')}</b> and start fresh.</p><div class="gfoot"><button type="button" class="btn" data-g="pick">← Back</button><button type="button" class="btn danger" data-g="del">Delete this profile</button></div></div>`;}
-  const f=$('input[name=name]',g)||$('input[name=email]',g)||$('input[name=pw]',g);if(f)f.focus();
+   <label>Email<input name="email" type="email" autocomplete="email" required></label><label>Your name<input name="name" required maxlength="30"></label><label>Password for this device<input type="password" name="pw" autocomplete="new-password" minlength="6" required></label><label>Password again<input type="password" name="pw2" autocomplete="new-password" required></label>${keepBox}
+   <p class="gerr">${esc(err||'')}</p><button class="pri" style="width:100%">Restore</button></form><div class="gfoot"><button type="button" class="ghost" data-g="signin">← Back</button></div></div>`;}
+  else if(mode==='forgot'){g.innerHTML=`<div class="gbox"><h1>Forgot your password?</h1><p class="gsub">Your notes on this device are encrypted with your password, so they can’t be unlocked without it.</p>${cfg?`<p>If you use cloud sync, reset your cloud password by email, then sign in here with the new one: your notes come back from the cloud.</p><form id="greset"><label>Email<input name="email" type="email" value="${esc(lastEmail)}" required></label><p class="gerr">${esc(err||'')}</p><button class="pri" style="width:100%">Email me a reset link</button></form>`:'<p>Without cloud sync, the only option is to delete the profile from this device and start fresh (or restore a backup file).</p>'}
+   ${ps.length?`<p class="gnote">Delete a profile from this device:</p><div class="profs">${ps.map(p=>`<button type="button" class="prof" data-del="${p.id}"><span>${esc(p.emoji||'🦁')}</span>${esc(emailOf(p)||p.name)}</button>`).join('')}</div>`:''}<div class="gfoot"><button type="button" class="btn" data-g="signin">← Back</button></div></div>`;}
+  const f=$('input[name=email]:not([value]),input[name=email][value=""]',g)||$('input[name=url]',g)||$('input[name=name]',g)||$('input[name=pw]',g)||$('input[name=email]',g);if(f)f.focus();
  };
  const finish=async(p,keys,keep)=>{PROF=p;CRKEY=keys.key;if(keep){try{await idb('kv','readwrite',s=>s.put({pid:p.id,key:keys.key},'session'));}catch(e){}}g.remove();done();};
- g.addEventListener('click',async e=>{const pb=e.target.closest('[data-p]');if(pb){pick=pb.dataset.p;draw();return;}
+ const newProfile=async(email,name,pw,extra)=>{const salt=b64e(crypto.getRandomValues(new Uint8Array(16))),k=await deriveKeys(pw,salt,250000);const p=Object.assign({id:uid(),email,name:name||email.split('@')[0].slice(0,30),emoji:emo,salt,iters:250000,check:k.check,created:Date.now()},extra||{});profSave(profList().concat(p));return{p,k};};
+ const cloudMsg=e=>e&&e.message&&!/Failed to fetch|NetworkError|Load failed/i.test(e.message)?e.message:'Couldn’t reach your cloud right now. Check your internet.';
+ g.addEventListener('click',async e=>{const pb=e.target.closest('[data-p]');if(pb){pick=pb.dataset.p;mode='legacy';draw();return;}
   const eb=e.target.closest('[data-e]');if(eb){emo=eb.dataset.e;$$('[data-e]',g).forEach(x=>x.classList.toggle('on',x===eb));return;}
-  const gb=e.target.closest('[data-g]');if(!gb)return;const a=gb.dataset.g;
-  if(a==='new'||a==='pick'||a==='forgot'||a==='cloud'||a==='restore'){mode=a;draw();}
-  else if(a==='del'){if(!await ask('Delete this profile and everything in it on this device? This can’t be undone.','Delete'))return;const id=pick;profSave(profList().filter(x=>x.id!==id));try{localStorage.removeItem('cr_state_'+id);await idb('kv','readwrite',s=>s.delete('state_'+id));}catch(e){}pick=null;mode=profList().length?'pick':'new';draw();}});
- g.addEventListener('submit',async e=>{e.preventDefault();const f=e.target,btn=$('.pri',f);btn.disabled=true;btn.textContent='Please wait…';
-  if(f.id==='gcloud'){try{const url=f.url.value.trim(),anon=f.anon.value.trim(),email=f.email.value.trim();if(!/^https:\/\//.test(url))throw new Error('The Project URL should start with https://');
-    const c=await gateCloudLogin(url,anon,email,f.pw.value);
-    const ex=profList().find(x=>x.cloudEmail===email);
-    if(ex){const k=await deriveKeys(f.pw.value,ex.salt,ex.iters);if(k.check===ex.check){PENDING_CLOUD=c;return finish(ex,k,f.keep.checked);}}
-    const salt=b64e(crypto.getRandomValues(new Uint8Array(16))),k=await deriveKeys(f.pw.value,salt,250000);
-    const p={id:uid(),name:email.split('@')[0].slice(0,30),emoji:'☁️',salt,iters:250000,check:k.check,created:Date.now(),cloudEmail:email};profSave(profList().concat(p));PENDING_CLOUD=c;await finish(p,k,f.keep.checked);}
-   catch(err){btn.disabled=false;draw(err&&err.message&&!/Failed to fetch/i.test(err.message)?err.message:'Couldn’t reach your cloud. Check the details and your internet.');}return;}
-  if(f.id==='grest'){try{const file=f.file.files[0];const j=JSON.parse(await file.text());if(j.app!=='commonroom'||!j.S)throw new Error('That isn’t a Common Room backup file.');
-    if(f.pw.value!==f.pw2.value){btn.disabled=false;draw('The two passwords don’t match.');return;}
-    const salt=b64e(crypto.getRandomValues(new Uint8Array(16))),k=await deriveKeys(f.pw.value,salt,250000);
-    const p={id:uid(),name:f.name.value.trim()||'Me',emoji:'📦',salt,iters:250000,check:k.check,created:Date.now()};profSave(profList().concat(p));PENDING_IMPORT=j;await finish(p,k,f.keep.checked);}
-   catch(err){btn.disabled=false;draw(err&&err.message?err.message:'Couldn’t read that file.');}return;}
+  const db=e.target.closest('[data-del]');if(db){const id=db.dataset.del;if(!await ask('Delete this profile and everything in it on this device? This can’t be undone.','Delete'))return;profSave(profList().filter(x=>x.id!==id));try{localStorage.removeItem('cr_state_'+id);await idb('kv','readwrite',s=>s.delete('state_'+id));}catch(_){}draw();return;}
+  const gb=e.target.closest('[data-g]');if(!gb)return;e.preventDefault();const em=$('input[name=email]',g);if(em&&em.value)lastEmail=em.value.trim();note='';mode=gb.dataset.g;draw();});
+ g.addEventListener('submit',async e=>{e.preventDefault();const f=e.target,btn=$('.pri',f);btn.disabled=true;const label=btn.textContent;btn.textContent='Please wait…';
+  const fail=m=>{btn.disabled=false;btn.textContent=label;draw(m);};
   try{
-   if(f.id==='gsign'){const p=profList().find(x=>x.id===pick);const k=await deriveKeys(f.pw.value,p.salt,p.iters);if(k.check!==p.check){btn.disabled=false;draw('That password isn’t right. Try again.');return;}await finish(p,k,f.keep.checked);}
-   else{const name=f.name.value.trim();if(!name)throw 0;if(f.pw.value!==f.pw2.value){btn.disabled=false;draw('The two passwords don’t match.');return;}
-    const salt=b64e(crypto.getRandomValues(new Uint8Array(16)));const k=await deriveKeys(f.pw.value,salt,250000);
-    const p={id:uid(),name,emoji:emo,salt,iters:250000,check:k.check,created:Date.now(),imp:!!(f.imp&&f.imp.checked)};profSave(profList().concat(p));await finish(p,k,f.keep.checked);}
-  }catch(err){btn.disabled=false;draw('Something went wrong'+(window.isSecureContext?'':' (open the app from its https:// address)')+'.');}
+   const cfg=cloudCfg();
+   if(f.id==='gin'){const email=f.email.value.trim().toLowerCase(),pw=f.pw.value;lastEmail=email;if(!goodEmail(email))return fail('Please enter a valid email address.');
+    const local=profList().find(p=>emailOf(p)===email);
+    if(local){const k=await deriveKeys(pw,local.salt,local.iters);
+     if(k.check===local.check){if(cfg){try{PENDING_CLOUD=await gateCloudLogin(cfg.url,cfg.anon,email,pw);}catch(_){}}return finish(local,k,f.keep.checked);}
+     if(!cfg)return fail('That password isn’t right. Try again.');
+     let c;try{c=await gateCloudLogin(cfg.url,cfg.anon,email,pw);}catch(_){return fail('That password isn’t right. Try again.');}
+     return fail('Your cloud password has changed. Use your old password once here, or choose Forgot password.');}
+    if(!cfg)return fail('There’s no account for this email on this device yet. Create one, or set up cloud sync to sign in to an account from another device.');
+    let c;try{c=await gateCloudLogin(cfg.url,cfg.anon,email,pw);}catch(err){return fail(/isn’t right/.test(err.message)?'That email or password isn’t right.':cloudMsg(err));}
+    const r=await newProfile(email,email.split('@')[0],pw,{emoji:'☁️',cloudEmail:email});PENDING_CLOUD=c;return finish(r.p,r.k,f.keep.checked);}
+   if(f.id==='gnew'){const email=f.email.value.trim().toLowerCase(),name=f.name.value.trim(),pw=f.pw.value;lastEmail=email;
+    if(!goodEmail(email))return fail('Please enter a valid email address.');if(pw!==f.pw2.value)return fail('The two passwords don’t match.');
+    if(profList().some(p=>emailOf(p)===email))return fail('This device already has an account for that email. Sign in instead.');
+    let c=null,confirm=false;
+    if(cfg){try{c=await gateCloudSignup(cfg,email,pw);confirm=!c;}catch(err){if(err.exists){try{c=await gateCloudLogin(cfg.url,cfg.anon,email,pw);}catch(_){return fail('That email already has an account. Sign in with its password instead.');}}else return fail(cloudMsg(err));}}
+    const r=await newProfile(email,name,pw,{imp:!!(f.imp&&f.imp.checked),cloudEmail:cfg?email:undefined});
+    if(c)PENDING_CLOUD=c;else if(cfg)PENDING_CLOUD={url:cfg.url,anon:cfg.anon,email};
+    if(confirm)setTimeout(()=>toast('📧 Check your email to confirm your cloud account, then sign in under Settings → ☁️ Cloud sync'),1500);
+    return finish(r.p,r.k,f.keep.checked);}
+   if(f.id==='gleg'){const p=profList().find(x=>x.id===pick);const k=await deriveKeys(f.pw.value,p.salt,p.iters);if(k.check!==p.check)return fail('That password isn’t right. Try again.');setTimeout(()=>toast('Add your email in Settings → Your profile to sign in with it next time'),1500);return finish(p,k,f.keep.checked);}
+   if(f.id==='gcfg'){const url=f.url.value.trim(),anon=f.anon.value.trim();if(!/^https:\/\/.+/.test(url))return fail('The Project URL should start with https://');saveCloudCfg(url,anon);note='✅ Cloud sync is set up on this device. Now sign in or create your account.';mode='signin';return draw();}
+   if(f.id==='greset'){const email=f.email.value.trim();await fetch(cfg.url+'/auth/v1/recover',{method:'POST',headers:{apikey:cfg.anon,'Content-Type':'application/json'},body:JSON.stringify({email})});note='📧 If that email has an account, a reset link is on its way. Set a new password, then sign in here with it.';mode='signin';return draw();}
+   if(f.id==='grest'){const file=f.file.files[0];const j=JSON.parse(await file.text());if(j.app!=='commonroom'||!j.S)return fail('That isn’t a Common Room backup file.');
+    const email=f.email.value.trim().toLowerCase();if(!goodEmail(email))return fail('Please enter a valid email address.');if(f.pw.value!==f.pw2.value)return fail('The two passwords don’t match.');
+    if(profList().some(p=>emailOf(p)===email))return fail('This device already has an account for that email.');
+    const r=await newProfile(email,f.name.value.trim(),f.pw.value,{emoji:'📦'});PENDING_IMPORT=j;return finish(r.p,r.k,f.keep.checked);}
+  }catch(err){fail('Something went wrong'+(window.isSecureContext?'':' (open the app from its https:// address)')+'.');}
  });
  draw();
 });}
@@ -1095,7 +1123,7 @@ async function loadProfileState(){
 }
 async function signOut(){await saveNow();try{await idb('kv','readwrite',s=>s.delete('session'));}catch(e){}location.reload();}
 A.signout=()=>signOut();
-A.profedit=()=>modal({title:'Your profile',fields:[{k:'name',label:'Name',value:PROF.name,req:true},{k:'emoji',label:'Icon',type:'select',options:PEMO.map(x=>[x,x]),value:PROF.emoji||'🦁'}],onOk:v=>{PROF.name=v.name.trim()||PROF.name;PROF.emoji=v.emoji;profSave(profList().map(x=>x.id===PROF.id?Object.assign(x,{name:PROF.name,emoji:PROF.emoji}):x));render();updProf();}});
+A.profedit=()=>modal({title:'Your profile',fields:[{k:'email',label:'Email (you sign in with this)',type:'email',value:PROF.email||PROF.cloudEmail||'',req:true},{k:'name',label:'Name',value:PROF.name,req:true},{k:'emoji',label:'Icon',type:'select',options:PEMO.map(x=>[x,x]),value:PROF.emoji||'🦁'}],onOk:v=>{const em=String(v.email||'').trim().toLowerCase();if(em&&!goodEmail(em)){toast('Please enter a valid email');return;}if(em&&profList().some(x=>x.id!==PROF.id&&emailOf(x)===em)){toast('Another profile on this device uses that email');return;}if(em)PROF.email=em;PROF.name=v.name.trim()||PROF.name;PROF.emoji=v.emoji;profSave(profList().map(x=>x.id===PROF.id?Object.assign(x,{email:PROF.email,name:PROF.name,emoji:PROF.emoji}):x));render();updProf();}});
 A.profpw=()=>modal({title:'Change password',ok:'Change',fields:[{k:'old',label:'Current password',type:'password',req:true},{k:'pw',label:'New password',type:'password',req:true},{k:'pw2',label:'New password again',type:'password',req:true}],onOk:async v=>{
  const k0=await deriveKeys(v.old,PROF.salt,PROF.iters);if(k0.check!==PROF.check){toast('Current password isn’t right');return;}if(v.pw!==v.pw2||v.pw.length<4){toast('New passwords don’t match (or too short)');return;}
  const salt=b64e(crypto.getRandomValues(new Uint8Array(16))),k=await deriveKeys(v.pw,salt,250000);PROF.salt=salt;PROF.iters=250000;PROF.check=k.check;CRKEY=k.key;
@@ -1148,13 +1176,13 @@ function cloudCard(){
  <div class="hrow"><button class="btn" data-a="cloudnow">↻ Sync now</button><button class="btn" data-a="cloudout">Sign out of the cloud</button></div><p class="mut small">Uploaded files and pictures stay on each device. Your data lives in your own Supabase project.</p></div>`;
  return`<div class="card" id="cloudcard"><h2>☁️ Cloud sync <small class="mut" style="font-family:var(--ui);font-weight:400">optional</small></h2><p class="mut small" style="margin-top:0">Sign in with email to keep your phone, tablet and computer in step. It uses a free Supabase project that you create and own.</p>
  <details class="help"><summary>One-time setup (about 5 minutes)</summary><ol class="mut small" style="padding-left:18px"><li>Create a free account at <a href="https://supabase.com" target="_blank" rel="noopener">supabase.com</a> and click <b>New project</b>.</li><li>Open <b>SQL Editor</b>, paste this and press <b>Run</b>:<pre class="sql">${esc(CSQL)}</pre><button class="btn" data-a="copysql">📋 Copy</button></li><li>Open <b>Project Settings → API</b> and copy the <b>Project URL</b> and the <b>anon public</b> key into the boxes below.</li><li>Use the same URL and key on each of your devices, and sign in with the same email.</li></ol></details>
- <form id="cloudform" class="frm" style="grid-template-columns:1fr"><label>Project URL<input name="url" value="${esc(c.url||'')}" placeholder="https://xxxx.supabase.co" required></label><label>Anon public key<input name="anon" value="${esc(c.anon||'')}" placeholder="eyJ…" required></label><label>Email<input name="email" type="email" value="${esc(c.email||'')}" autocomplete="email" required></label><label>Password<input name="pw" type="password" autocomplete="current-password" required minlength="6"></label>
+ <form id="cloudform" class="frm" style="grid-template-columns:1fr"><label>Project URL<input name="url" value="${esc(c.url||(cloudCfg()||{}).url||'')}" placeholder="https://xxxx.supabase.co" required></label><label>Anon public key<input name="anon" value="${esc(c.anon||(cloudCfg()||{}).anon||'')}" placeholder="eyJ…" required></label><label>Email<input name="email" type="email" value="${esc(c.email||(PROF&&(PROF.email||PROF.cloudEmail))||'')}" autocomplete="email" required></label><label>Password<input name="pw" type="password" autocomplete="current-password" required minlength="6"></label>
  <div class="hrow"><button class="pri" name="go" value="in">Sign in</button><button class="btn" name="go" value="up">Create account</button></div><p class="cloudst" id="cloudst">${esc(CS.state||'')}</p></form></div>`;
 }
 document.addEventListener('submit',async e=>{if(e.target.id!=='cloudform')return;e.preventDefault();const f=e.target,how=(e.submitter&&e.submitter.value)||'in';
  const url=f.url.value.trim().replace(/\/$/,''),anon=f.anon.value.trim(),email=f.email.value.trim(),pw=f.pw.value;
  if(!/^https:\/\/.+/.test(url)){cloudLabel('The Project URL should start with https://');return;}
- S.cloud=Object.assign({},S.cloud||{},{url,anon,email});cloudLabel(how==='up'?'Creating your account…':'Signing in…');
+ S.cloud=Object.assign({},S.cloud||{},{url,anon,email});saveCloudCfg(url,anon);cloudLabel(how==='up'?'Creating your account…':'Signing in…');
  try{if(how==='up'){const j=await sbFetch('/auth/v1/signup',{method:'POST',body:JSON.stringify({email,password:pw})});if(!j||!j.access_token){cloudLabel('📧 Check your email to confirm your account, then press Sign in.');save();return;}Object.assign(S.cloud,{access:j.access_token,refresh:j.refresh_token,exp:Date.now()+j.expires_in*1000,uid:j.user.id});}
   else{const j=await sbFetch('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email,password:pw})});Object.assign(S.cloud,{access:j.access_token,refresh:j.refresh_token,exp:Date.now()+j.expires_in*1000,uid:j.user.id});}
   if(PROF){PROF.cloudEmail=email;profSave(profList().map(x=>x.id===PROF.id?Object.assign(x,{cloudEmail:email}):x));}save();render();toast('☁️ Signed in');cloudPull(true);}
@@ -3367,7 +3395,7 @@ const SLFMT={lh:v=>(+v).toFixed(2),ls:v=>v>0?'+'+(+v).toFixed(2):'normal',ws:v=>
 VIEWS.settings=m=>{
  m.innerHTML=`<h1>⚙️ Settings</h1><p class="sub">Make it feel comfortable. Every brain works differently, so change anything until it feels right for you.</p>
  ${CRSA?'':'<div class="card"><h2>📱 Sign in &amp; sync across devices</h2><p class="mut" style="margin-top:0">This copy runs inside Claude and saves on this device. To sign in and share notes between your phone, tablet and laptop, use the app version:</p><p style="margin:0"><a class="pri btn" href="https://ananyaanand893-svg.github.io/common-room/" target="_blank" rel="noopener">Open the sign-in version ↗</a></p><p class="mut small">Moving your notes there: Save backup below, then on the app’s sign-in screen choose 📦 Restore from a backup file.</p></div>'}
- ${CRSA&&PROF?`<div class="card"><h2>👤 Your profile</h2><p style="margin-top:0">${esc(PROF.emoji||'🦁')} <b>${esc(PROF.name)}</b> · your data on this device is encrypted with your password 🔒</p><div class="hrow"><button class="btn" data-a="profedit">Edit name &amp; icon</button><button class="btn" data-a="profpw">Change password</button><button class="btn" data-a="signout">🔒 Sign out</button><button class="btn danger" data-a="profdel">Delete profile</button></div></div>${cloudCard()}`:''}
+ ${CRSA&&PROF?`<div class="card"><h2>👤 Your profile</h2><p style="margin-top:0">${esc(PROF.emoji||'🦁')} <b>${esc(PROF.name)}</b>${PROF.email||PROF.cloudEmail?' · '+esc(PROF.email||PROF.cloudEmail):' · <span class="over">add your email so you can sign in with it</span>'} · encrypted with your password 🔒</p><div class="hrow"><button class="btn" data-a="profedit">Edit name &amp; icon</button><button class="btn" data-a="profpw">Change password</button><button class="btn" data-a="signout">🔒 Sign out</button><button class="btn danger" data-a="profdel">Delete profile</button></div></div>${cloudCard()}`:''}
  <div class="card"><h2>Quick setups</h2><p class="mut small" style="margin-top:0">One tap to try a bundle of settings. You can still fine-tune everything below.</p>
   <div class="opt">${Object.entries(PRESETS).map(([k,p])=>`<button class="preset" data-a="preset" data-p="${k}">${p.n}<small>${p.d}</small></button>`).join('')}</div></div>
  <div class="card" id="reading"><h2>Reading &amp; fonts</h2><p class="mut small" style="margin-top:0">Choose <b>OpenDyslexic</b> for the dyslexia-friendly font. You can also change it any time with the <b>Aa</b> button in the sidebar.</p>
@@ -3449,7 +3477,7 @@ A.reset=async()=>{
  if(!loaded){try{loaded=JSON.parse(localStorage.getItem('commonroom_state'));}catch(e){}}}
  S=migrate(Object.assign(defaults(),loaded||{}));
  if(!loaded&&window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)S.still=true;
- if(CRSA){S.ai=false;if(PROF&&!loaded)S.name=PROF.name;if(PENDING_CLOUD){S.cloud=PENDING_CLOUD;S.savedAt=0;PENDING_CLOUD=null;}else if(LINKPRE&&!(S.cloud&&S.cloud.refresh)){S.cloud=Object.assign({},S.cloud||{},{url:LINKPRE.u,anon:LINKPRE.k});setTimeout(()=>{go('settings');toast('Cloud details filled in. Sign in below');},300);}}
+ if(CRSA){S.ai=false;if(PROF&&!loaded)S.name=PROF.name;if(PENDING_CLOUD){S.cloud=PENDING_CLOUD;if(PENDING_CLOUD.refresh&&!loaded)S.savedAt=0;PENDING_CLOUD=null;}else if(LINKPRE&&!(S.cloud&&S.cloud.refresh)){S.cloud=Object.assign({},S.cloud||{},{url:LINKPRE.u,anon:LINKPRE.k});setTimeout(()=>{go('settings');toast('Cloud details filled in. Sign in below');},300);}}
  applyTheme();tmSet('focus');route();updBuddy();updProf();if(CRSA&&cloudOn())setTimeout(()=>cloudPull(),800);
  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();}catch(e){}
  desktopInit();

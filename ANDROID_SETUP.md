@@ -30,7 +30,11 @@ The app needs a secure `https://` web address before Android will install it.
 3. Open **The Common Room** from your home screen. The first time, create your profile.
 
 ## Signing in
-- **Private profiles:** each person makes a profile with a name, an icon and a password.
+- **Email and password:** create an account with your email, name and password, and sign in with your email after that.
+- **One-time cloud setup (recommended):** open `config.js` on GitHub (click it, then ✏️ Edit), paste your Supabase
+  **Project URL** and **anon public key** between the quotes, and click **Commit changes**. After that, every phone,
+  tablet and laptop only asks for your **email and password**, and your notes follow you.
+- **Private on each device:** your notes on each device are encrypted with your password.
   Your notes are **encrypted with your password** on the device. If you forget it, the
   profile can't be unlocked, so choose something memorable.
 - **Keep me signed in:** skip the password on your own phone. Use **🔒 Sign out** on a shared tablet.
