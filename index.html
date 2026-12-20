@@ -1015,12 +1015,12 @@ function authGate(){return new Promise(async done=>{
  /* stay signed in on this device: the key is kept as a non-extractable key */
  try{const ses=await idb('kv','readonly',s=>s.get('session'));if(ses&&ses.pid&&ses.key){const p=profList().find(x=>x.id===ses.pid);if(p){PROF=p;CRKEY=ses.key;return done();}}}catch(e){}
  const g=document.createElement('div');g.id='gate';g.setAttribute('role','dialog');g.setAttribute('aria-modal','true');g.setAttribute('aria-label','Sign in');document.body.append(g);
- let mode=profList().length?'pick':'new',pick=null,emo='🦁';
+ let mode=LINKPRE?'cloud':profList().length?'pick':'new',pick=null,emo='🦁';
  const legacy=(()=>{try{return!!localStorage.getItem('commonroom_state');}catch(e){return false;}})();
  const draw=(err)=>{const ps=profList();
   if(mode==='pick')g.innerHTML=`<div class="gbox"><div class="glogo">🏰</div><h1>The Common Room</h1><p class="gsub">Who’s studying?</p><div class="profs">${ps.map(p=>`<button type="button" class="prof${pick===p.id?' on':''}" data-p="${p.id}"><span>${esc(p.emoji||'🦁')}</span>${esc(p.name)}</button>`).join('')}</div>
    ${pick?`<form id="gsign"><label>Password for ${esc((ps.find(p=>p.id===pick)||{}).name||'')}<input type="password" name="pw" autocomplete="current-password" required></label><label class="tg" style="color:var(--tx)"><input type="checkbox" name="keep" checked> Keep me signed in on this device</label><p class="gerr">${esc(err||'')}</p><button class="pri" style="width:100%">Sign in</button></form>`:''}
-   <div class="gfoot"><button type="button" class="btn" data-g="new">＋ New profile</button>${pick?'<button type="button" class="ghost" data-g="forgot">Forgot password?</button>':''}</div></div>`;
+   <div class="gfoot"><button type="button" class="btn" data-g="new">＋ New profile</button><button type="button" class="btn" data-g="cloud">☁️ Sign in with cloud sync</button>${pick?'<button type="button" class="ghost" data-g="forgot">Forgot password?</button>':''}</div></div>`;
   else if(mode==='new')g.innerHTML=`<div class="gbox"><div class="glogo">🏰</div><h1>${ps.length?'New profile':'Welcome to The Common Room'}</h1><p class="gsub">Make your own private profile.</p><form id="gnew">
    <label>Your name<input name="name" autocomplete="nickname" required maxlength="30"></label>
    <label>Pick an icon</label><div class="gem">${PEMO.map(x=>`<button type="button" class="${x===emo?'on':''}" data-e="${x}" aria-label="${x}">${x}</button>`).join('')}</div>
@@ -1030,17 +1030,40 @@ function authGate(){return new Promise(async done=>{
    <label class="tg" style="color:var(--tx)"><input type="checkbox" name="keep" checked> Keep me signed in on this device</label>
    <p class="gerr">${esc(err||'')}</p><button class="pri" style="width:100%">Create profile</button></form>
    <p class="gnote">🔒 Your password encrypts your notes on this device. Nobody, not even this app, can open them without it. If you forget it, the profile can’t be recovered, so pick something memorable.</p>
-   ${ps.length?'<div class="gfoot"><button type="button" class="ghost" data-g="pick">← Back</button></div>':''}</div>`;
+   <div class="gfoot" style="flex-direction:column;align-items:stretch"><p class="gnote" style="margin:0">Already made an account on another device?</p><button type="button" class="btn" data-g="cloud">☁️ Sign in with cloud sync</button><button type="button" class="btn" data-g="restore">📦 Restore from a backup file</button>${ps.length?'<button type="button" class="ghost" data-g="pick">← Back</button>':''}</div></div>`;
+  else if(mode==='cloud'){const L=LINKPRE||{};g.innerHTML=`<div class="gbox"><div class="glogo">☁️</div><h1>Sign in with cloud sync</h1><p class="gsub">Use the cloud account you set up on your other device.</p><form id="gcloud">
+   ${L.u&&L.k?`<p class="gnote" style="margin-top:0">✅ Cloud details filled in from your link.</p><input type="hidden" name="url" value="${esc(L.u)}"><input type="hidden" name="anon" value="${esc(L.k)}">`:`<label>Project URL<input name="url" placeholder="https://xxxx.supabase.co" required></label><label>Anon public key<input name="anon" placeholder="eyJ…" required></label><p class="gnote" style="margin:4px 0 0">Tip: on your other device go to Settings → ☁️ Cloud sync → <b>Link another device</b> and open that link here instead. It fills these in for you.</p>`}
+   <label>Email<input name="email" type="email" autocomplete="email" required></label><label>Cloud password<input name="pw" type="password" autocomplete="current-password" required></label>
+   <label class="tg" style="color:var(--tx)"><input type="checkbox" name="keep" checked> Keep me signed in on this device</label>
+   <p class="gerr">${esc(err||'')}</p><button class="pri" style="width:100%">Sign in and sync</button></form>
+   <p class="gnote">Your cloud password also locks this device’s copy, so you only need one password.</p><div class="gfoot"><button type="button" class="ghost" data-g="${ps.length?'pick':'new'}">← Back</button></div></div>`;}
+  else if(mode==='restore'){g.innerHTML=`<div class="gbox"><div class="glogo">📦</div><h1>Restore from a backup</h1><p class="gsub">On your other device: Settings → Backup → <b>Save backup</b>. Then choose that file here.</p><form id="grest">
+   <label>Backup file<input type="file" name="file" accept=".json,application/json" required></label>
+   <label>Your name<input name="name" required maxlength="30"></label><label>New password for this device<input type="password" name="pw" autocomplete="new-password" minlength="4" required></label><label>Password again<input type="password" name="pw2" autocomplete="new-password" required></label>
+   <label class="tg" style="color:var(--tx)"><input type="checkbox" name="keep" checked> Keep me signed in on this device</label>
+   <p class="gerr">${esc(err||'')}</p><button class="pri" style="width:100%">Restore</button></form><div class="gfoot"><button type="button" class="ghost" data-g="${ps.length?'pick':'new'}">← Back</button></div></div>`;}
   else if(mode==='forgot'){const p=ps.find(x=>x.id===pick);g.innerHTML=`<div class="gbox"><h1>Forgot your password?</h1><p class="gsub">Because your notes are encrypted with your password, they can’t be unlocked without it.</p><p>If you use ☁️ Cloud sync, make a new profile and sign in to the cloud there to get your work back. Otherwise you can delete <b>${esc(p?p.name:'')}</b> and start fresh.</p><div class="gfoot"><button type="button" class="btn" data-g="pick">← Back</button><button type="button" class="btn danger" data-g="del">Delete this profile</button></div></div>`;}
-  const f=$('input[name=pw]',g)||$('input[name=name]',g);if(f)f.focus();
+  const f=$('input[name=name]',g)||$('input[name=email]',g)||$('input[name=pw]',g);if(f)f.focus();
  };
  const finish=async(p,keys,keep)=>{PROF=p;CRKEY=keys.key;if(keep){try{await idb('kv','readwrite',s=>s.put({pid:p.id,key:keys.key},'session'));}catch(e){}}g.remove();done();};
  g.addEventListener('click',async e=>{const pb=e.target.closest('[data-p]');if(pb){pick=pb.dataset.p;draw();return;}
   const eb=e.target.closest('[data-e]');if(eb){emo=eb.dataset.e;$$('[data-e]',g).forEach(x=>x.classList.toggle('on',x===eb));return;}
   const gb=e.target.closest('[data-g]');if(!gb)return;const a=gb.dataset.g;
-  if(a==='new'||a==='pick'||a==='forgot'){mode=a;draw();}
+  if(a==='new'||a==='pick'||a==='forgot'||a==='cloud'||a==='restore'){mode=a;draw();}
   else if(a==='del'){if(!await ask('Delete this profile and everything in it on this device? This can’t be undone.','Delete'))return;const id=pick;profSave(profList().filter(x=>x.id!==id));try{localStorage.removeItem('cr_state_'+id);await idb('kv','readwrite',s=>s.delete('state_'+id));}catch(e){}pick=null;mode=profList().length?'pick':'new';draw();}});
  g.addEventListener('submit',async e=>{e.preventDefault();const f=e.target,btn=$('.pri',f);btn.disabled=true;btn.textContent='Please wait…';
+  if(f.id==='gcloud'){try{const url=f.url.value.trim(),anon=f.anon.value.trim(),email=f.email.value.trim();if(!/^https:\/\//.test(url))throw new Error('The Project URL should start with https://');
+    const c=await gateCloudLogin(url,anon,email,f.pw.value);
+    const ex=profList().find(x=>x.cloudEmail===email);
+    if(ex){const k=await deriveKeys(f.pw.value,ex.salt,ex.iters);if(k.check===ex.check){PENDING_CLOUD=c;return finish(ex,k,f.keep.checked);}}
+    const salt=b64e(crypto.getRandomValues(new Uint8Array(16))),k=await deriveKeys(f.pw.value,salt,250000);
+    const p={id:uid(),name:email.split('@')[0].slice(0,30),emoji:'☁️',salt,iters:250000,check:k.check,created:Date.now(),cloudEmail:email};profSave(profList().concat(p));PENDING_CLOUD=c;await finish(p,k,f.keep.checked);}
+   catch(err){btn.disabled=false;draw(err&&err.message&&!/Failed to fetch/i.test(err.message)?err.message:'Couldn’t reach your cloud. Check the details and your internet.');}return;}
+  if(f.id==='grest'){try{const file=f.file.files[0];const j=JSON.parse(await file.text());if(j.app!=='commonroom'||!j.S)throw new Error('That isn’t a Common Room backup file.');
+    if(f.pw.value!==f.pw2.value){btn.disabled=false;draw('The two passwords don’t match.');return;}
+    const salt=b64e(crypto.getRandomValues(new Uint8Array(16))),k=await deriveKeys(f.pw.value,salt,250000);
+    const p={id:uid(),name:f.name.value.trim()||'Me',emoji:'📦',salt,iters:250000,check:k.check,created:Date.now()};profSave(profList().concat(p));PENDING_IMPORT=j;await finish(p,k,f.keep.checked);}
+   catch(err){btn.disabled=false;draw(err&&err.message?err.message:'Couldn’t read that file.');}return;}
   try{
    if(f.id==='gsign'){const p=profList().find(x=>x.id===pick);const k=await deriveKeys(f.pw.value,p.salt,p.iters);if(k.check!==p.check){btn.disabled=false;draw('That password isn’t right. Try again.');return;}await finish(p,k,f.keep.checked);}
    else{const name=f.name.value.trim();if(!name)throw 0;if(f.pw.value!==f.pw2.value){btn.disabled=false;draw('The two passwords don’t match.');return;}
@@ -1050,7 +1073,18 @@ function authGate(){return new Promise(async done=>{
  });
  draw();
 });}
+let PENDING_CLOUD=null,PENDING_IMPORT=null,LINKPRE=null;
+const linkEncode=o=>btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const linkDecode=s=>{try{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return JSON.parse(decodeURIComponent(escape(atob(s))));}catch(e){return null;}};
+(()=>{const m=location.hash.match(/^#link=([\w\-]+)/);if(m){LINKPRE=linkDecode(m[1]);try{history.replaceState(null,'',location.pathname+location.search);}catch(e){}}})();
+async function gateCloudLogin(url,anon,email,pw){
+ const r=await fetch(url.replace(/\/$/,'')+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:anon,'Content-Type':'application/json'},body:JSON.stringify({email,password:pw})});
+ let j=null;try{j=await r.json();}catch(e){}
+ if(!r.ok)throw new Error(r.status===400?'That email or password isn’t right for this cloud account.':(j&&(j.msg||j.error_description||j.message))||('Cloud error '+r.status));
+ return{url:url.replace(/\/$/,''),anon,email,access:j.access_token,refresh:j.refresh_token,exp:Date.now()+j.expires_in*1000,uid:j.user.id};
+}
 async function loadProfileState(){
+ if(PENDING_IMPORT){const j=PENDING_IMPORT;PENDING_IMPORT=null;for(const x of j.files||[]){try{await idb('blobs','readwrite',s=>s.put(fromB64(x.data),x.id));}catch(e){}}setTimeout(()=>{saveNow();toast('Your backup is now in this profile 🔒');},600);return j.S;}
  let raw=null;try{raw=await idb('kv','readonly',s=>s.get(idbKey()));}catch(e){}
  if(!raw){try{raw=localStorage.getItem(lsKey());}catch(e){}}
  if(raw){try{return await decStr(raw);}catch(e){toast('Couldn’t unlock this profile’s data');return null;}}
@@ -1108,7 +1142,8 @@ function cloudSoon(){if(!cloudOn())return;clearTimeout(CS.tm);CS.tm=setTimeout(c
 window.addEventListener('online',()=>{if(cloudOn())cloudPull();});
 function cloudCard(){
  const c=S.cloud||{};
- if(cloudOn())return`<div class="card"><h2>☁️ Cloud sync</h2><p style="margin-top:0">Signed in as <b>${esc(c.email||'')}</b>. Your notes, cards, plans and tasks sync between your devices.</p><p class="cloudst" id="cloudst">${esc(CS.state||'')}</p><div class="hrow"><button class="btn" data-a="cloudnow">↻ Sync now</button><button class="btn" data-a="cloudout">Sign out of the cloud</button></div><p class="mut small">Uploaded files and pictures stay on each device. Your data lives in your own Supabase project.</p></div>`;
+ if(cloudOn())return`<div class="card"><h2>☁️ Cloud sync</h2><p style="margin-top:0">Signed in as <b>${esc(c.email||'')}</b>. Your notes, cards, plans and tasks sync between your devices.</p><p class="cloudst" id="cloudst">${esc(CS.state||'')}</p><div class="fit ok" style="margin:10px 0"><b>📲 Link another device</b><p class="mut small" style="margin:4px 0 8px">Open this link on your computer, tablet or another phone (send it to yourself by email or chat), then sign in with <b>${esc(c.email||'')}</b> and your cloud password.</p><div class="lout" style="word-break:break-all;margin-top:0">${esc(location.origin+location.pathname+'#link='+linkEncode({u:c.url,k:c.anon}))}</div><p style="margin:8px 0 0"><button class="btn" data-a="copylink">📋 Copy link</button></p></div>
+ <div class="hrow"><button class="btn" data-a="cloudnow">↻ Sync now</button><button class="btn" data-a="cloudout">Sign out of the cloud</button></div><p class="mut small">Uploaded files and pictures stay on each device. Your data lives in your own Supabase project.</p></div>`;
  return`<div class="card"><h2>☁️ Cloud sync <small class="mut" style="font-family:var(--ui);font-weight:400">optional</small></h2><p class="mut small" style="margin-top:0">Sign in with email to keep your phone, tablet and computer in step. It uses a free Supabase project that you create and own.</p>
  <details class="help"><summary>One-time setup (about 5 minutes)</summary><ol class="mut small" style="padding-left:18px"><li>Create a free account at <a href="https://supabase.com" target="_blank" rel="noopener">supabase.com</a> and click <b>New project</b>.</li><li>Open <b>SQL Editor</b>, paste this and press <b>Run</b>:<pre class="sql">${esc(CSQL)}</pre><button class="btn" data-a="copysql">📋 Copy</button></li><li>Open <b>Project Settings → API</b> and copy the <b>Project URL</b> and the <b>anon public</b> key into the boxes below.</li><li>Use the same URL and key on each of your devices, and sign in with the same email.</li></ol></details>
  <form id="cloudform" class="frm" style="grid-template-columns:1fr"><label>Project URL<input name="url" value="${esc(c.url||'')}" placeholder="https://xxxx.supabase.co" required></label><label>Anon public key<input name="anon" value="${esc(c.anon||'')}" placeholder="eyJ…" required></label><label>Email<input name="email" type="email" value="${esc(c.email||'')}" autocomplete="email" required></label><label>Password<input name="pw" type="password" autocomplete="current-password" required minlength="6"></label>
@@ -1120,10 +1155,11 @@ document.addEventListener('submit',async e=>{if(e.target.id!=='cloudform')return
  S.cloud=Object.assign({},S.cloud||{},{url,anon,email});cloudLabel(how==='up'?'Creating your account…':'Signing in…');
  try{if(how==='up'){const j=await sbFetch('/auth/v1/signup',{method:'POST',body:JSON.stringify({email,password:pw})});if(!j||!j.access_token){cloudLabel('📧 Check your email to confirm your account, then press Sign in.');save();return;}Object.assign(S.cloud,{access:j.access_token,refresh:j.refresh_token,exp:Date.now()+j.expires_in*1000,uid:j.user.id});}
   else{const j=await sbFetch('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email,password:pw})});Object.assign(S.cloud,{access:j.access_token,refresh:j.refresh_token,exp:Date.now()+j.expires_in*1000,uid:j.user.id});}
-  save();render();toast('☁️ Signed in');cloudPull(true);}
+  if(PROF){PROF.cloudEmail=email;profSave(profList().map(x=>x.id===PROF.id?Object.assign(x,{cloudEmail:email}):x));}save();render();toast('☁️ Signed in');cloudPull(true);}
  catch(err){cloudLabel('⚠️ '+(err&&err.msg||'Couldn’t reach Supabase. Check the URL, key and your internet.'));}
 });
 A.cloudnow=()=>cloudPull();
+A.copylink=async()=>{const c=S.cloud||{};const l=location.origin+location.pathname+'#link='+linkEncode({u:c.url,k:c.anon});try{await navigator.clipboard.writeText(l);toast('Link copied 📋 Send it to your other device');}catch(e){toast('Select the link text and copy it');}};
 A.cloudout=async()=>{if(!await ask('Sign out of cloud sync on this device? Your notes stay here.','Sign out'))return;S.cloud={url:S.cloud.url,anon:S.cloud.anon,email:S.cloud.email};save();render();};
 A.copysql=async()=>{try{await navigator.clipboard.writeText(CSQL);toast('SQL copied 📋');}catch(e){toast('Select the text and copy it');}};
 
@@ -3410,7 +3446,7 @@ A.reset=async()=>{
  if(!loaded){try{loaded=JSON.parse(localStorage.getItem('commonroom_state'));}catch(e){}}}
  S=migrate(Object.assign(defaults(),loaded||{}));
  if(!loaded&&window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)S.still=true;
- if(CRSA){S.ai=false;if(PROF&&!loaded)S.name=PROF.name;}
+ if(CRSA){S.ai=false;if(PROF&&!loaded)S.name=PROF.name;if(PENDING_CLOUD){S.cloud=PENDING_CLOUD;S.savedAt=0;PENDING_CLOUD=null;}else if(LINKPRE&&!(S.cloud&&S.cloud.refresh)){S.cloud=Object.assign({},S.cloud||{},{url:LINKPRE.u,anon:LINKPRE.k});setTimeout(()=>{go('settings');toast('Cloud details filled in. Sign in below');},300);}}
  applyTheme();tmSet('focus');route();updBuddy();updProf();if(CRSA&&cloudOn())setTimeout(()=>cloudPull(),800);
  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();}catch(e){}
  desktopInit();
