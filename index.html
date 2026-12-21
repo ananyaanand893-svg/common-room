@@ -1146,7 +1146,7 @@ const cloudOn=()=>{if(S&&S.cloud&&CR_BUILTIN.url&&S.cloud.url!==CR_BUILTIN.url){
 function cloudSig(){const o={};Object.keys(S).forEach(k=>{if(!DEVKEYS.includes(k))o[k]=S[k];});return JSON.stringify(o);}
 /* In the installed Claude desktop app, web requests to Supabase go through curl on this computer
    (the app's own window can't reach other websites). Everywhere else, normal fetch. */
-const APP_URL='https://ananyaanand893-svg.github.io/common-room/';
+const APP_URL='https://the-common-room.github.io/common-room/';
 const deskCloud=()=>!CRSA&&typeof hasDesk==='function'&&hasDesk();
 async function netFetch(url,opt){
  opt=opt||{};if(!deskCloud())return fetch(url,opt);
