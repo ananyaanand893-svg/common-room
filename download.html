@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Download The Common Room</title>
+<meta name="description" content="Get The Common Room study app on your laptop: install it from Chrome or Edge, or download a file that works offline.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#15110e">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{color-scheme:dark;--bg:#15110e;--card:#241e19;--card2:#2d261f;--line:#3a3128;--tx:#f3ead7;--mut:#b3a48a;--ac:#e0b040;--ok:#6fcf97}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--tx);font:17px/1.6 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;overflow-x:clip}
+a{color:var(--ac)}
+:focus-visible{outline:3px solid var(--ac);outline-offset:3px}
+.wrap{max-width:980px;margin:0 auto;padding:clamp(28px,5vw,64px) max(16px,4vw) 48px}
+.hero{display:grid;grid-template-columns:auto minmax(0,1fr);gap:20px 28px;align-items:center;margin-bottom:34px}
+.hero img{width:clamp(88px,12vw,128px);height:auto;border-radius:24px;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+h1{font:600 clamp(32px,5vw,50px)/1.05 Georgia,'Palatino Linotype',serif;margin:0 0 8px}
+.hero p{margin:0;color:var(--mut);max-width:56ch}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:clamp(18px,3vw,28px)}
+.card.main{border-color:var(--ac);box-shadow:0 0 0 1px var(--ac) inset}
+.tag{display:inline-block;font-size:14px;font-weight:600;color:#1d1408;background:var(--ac);border-radius:99px;padding:2px 12px;margin-bottom:10px}
+.tag.soft{background:var(--card2);color:var(--mut)}
+h2{font:600 24px/1.2 Georgia,serif;margin:0 0 8px}
+.card p{margin:8px 0}
+.big{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:56px;border:0;border-radius:14px;background:var(--ac);color:#1d1408;font:700 19px system-ui,sans-serif;text-decoration:none;cursor:pointer;margin:16px 0 10px}
+.big.alt{background:var(--card2);color:var(--tx);border:1px solid var(--line)}
+.big svg{flex:none}
+ol{padding-left:22px;margin:10px 0}
+li{margin:6px 0}
+kbd{font:600 14px ui-monospace,Menlo,Consolas,monospace;background:var(--card2);border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:1px 6px}
+.steps{background:var(--card2);border-radius:12px;padding:12px 16px;margin-top:12px}
+.steps[hidden]{display:none}
+.steps h3{margin:0 0 4px;font-size:17px}
+.done{color:var(--ok);font-weight:600}
+.small{font-size:15px;color:var(--mut)}
+.phones{margin-top:18px}
+footer{margin-top:36px;color:var(--mut);font-size:15px;text-align:center}
+@media(max-width:560px){.hero{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <img src="icon-512.png" alt="The Common Room icon" width="128" height="128">
+    <div>
+      <h1>Get The Common Room on your laptop</h1>
+      <p>Notes, flashcards, study plans, mind maps and a focus timer in one cosy study app. Free, and it works offline.</p>
+    </div>
+  </header>
+
+  <main class="grid">
+    <section class="card main" aria-labelledby="h-install">
+      <span class="tag">Recommended</span>
+      <h2 id="h-install">Install the app</h2>
+      <p>It gets its own window and a shortcut in your <span id="where">Start menu or Dock</span>, opens offline, and updates itself.</p>
+      <button type="button" class="big" id="install">
+        <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0l-4.5-4.5M12 14l4.5-4.5M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span id="install-label">Install on this laptop</span>
+      </button>
+      <p class="done" id="installed" hidden role="status">Installed! Look for The Common Room in your apps.</p>
+      <div class="steps" id="steps" hidden role="region" aria-live="polite" aria-labelledby="steps-h"><h3 id="steps-h">How to install</h3><div id="steps-body"></div></div>
+      <p class="small">Works best in <b>Chrome</b> or <b>Edge</b> on Windows, Mac, Chromebook and Linux.</p>
+    </section>
+
+    <section class="card" aria-labelledby="h-file">
+      <span class="tag soft">No install needed</span>
+      <h2 id="h-file">Download the file</h2>
+      <p>One file you keep on your computer. Double-click it to open The Common Room in your browser, even with no internet.</p>
+      <a class="big alt" href="The-Common-Room.html" download="The-Common-Room.html">
+        <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8zM14 3v5h5M12 11v6m0 0l-3-3m3 3l3-3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Download the file
+      </a>
+      <ol>
+        <li>Open your <b>Downloads</b> folder.</li>
+        <li>Double-click <b>The-Common-Room.html</b>.</li>
+        <li>Tip: move it to your Desktop so it's easy to find.</li>
+      </ol>
+      <p class="small">Your notes save in the browser you open it with. Always open it with the same browser.</p>
+    </section>
+  </main>
+
+  <section class="card phones" aria-labelledby="h-phone">
+    <h2 id="h-phone">On a phone or tablet?</h2>
+    <p>Open <a href="./">the-common-room.github.io/common-room</a> and tap <b>📲 Install app</b>. Sign in with the same email to keep your devices in step.</p>
+  </section>
+
+  <footer>
+    <p><a href="./">Open The Common Room in your browser</a> · <a href="https://github.com/the-common-room/common-room" rel="noopener">See it on GitHub</a></p>
+  </footer>
+</div>
+
+<script>
+{
+  const ua = navigator.userAgent;
+  const mac = /Macintosh|Mac OS X/.test(ua), cros = /CrOS/.test(ua), win = /Windows/.test(ua);
+  const edge = /Edg\//.test(ua), firefox = /Firefox\//.test(ua), safari = /Safari\//.test(ua) && !/Chrome|Chromium|Edg\//.test(ua);
+  const $ = id => document.getElementById(id);
+  $('where').textContent = win ? 'Start menu' : mac ? 'Dock and Launchpad' : cros ? 'app launcher' : 'apps list';
+  if (win) $('install-label').textContent = 'Install on this Windows laptop';
+  else if (mac) $('install-label').textContent = 'Install on this Mac';
+  else if (cros) $('install-label').textContent = 'Install on this Chromebook';
+
+  if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+  let deferred = null;
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; });
+  addEventListener('appinstalled', () => { deferred = null; $('installed').hidden = false; $('steps').hidden = true; });
+
+  function steps(){
+    if (firefox) return '<p>Firefox can’t install apps. Open this page in <b>Chrome</b> or <b>Edge</b> and press the button again, or use <b>Download the file</b> instead.</p>';
+    if (safari) return '<ol><li>In the menu bar at the top, click <b>File</b>.</li><li>Choose <b>Add to Dock…</b>, then click <b>Add</b>.</li></ol><p class="small">Needs macOS Sonoma or newer. On older Macs, use Chrome or use <b>Download the file</b>.</p>';
+    if (edge) return '<ol><li>Click the <b>install icon</b> at the right end of the address bar, or</li><li>Open the <b>…</b> menu → <b>Apps</b> → <b>Install this site as an app</b>.</li></ol>';
+    return '<ol><li>Click the <b>install icon</b> at the right end of the address bar (a screen with a ⬇️), or</li><li>Open the <b>⋮</b> menu → <b>Cast, save and share</b> → <b>Install page as app</b>.</li></ol><p class="small">Already installed? Look for The Common Room in your ' + $('where').textContent + '.</p>';
+  }
+  $('install').addEventListener('click', async () => {
+    if (deferred){
+      const d = deferred; deferred = null; d.prompt();
+      try { const r = await d.userChoice; if (r.outcome === 'accepted') { $('installed').hidden = false; return; } } catch (e) {}
+    }
+    $('steps-body').innerHTML = steps(); $('steps').hidden = false;
+  });
+  if (matchMedia('(display-mode: standalone)').matches) $('installed').hidden = false;
+}
+</script>
+</body>
+</html>

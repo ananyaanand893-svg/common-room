@@ -4,8 +4,17 @@ A cosy, neurodivergent-friendly study app: notes with a Docs-style editor, flash
 spaced repetition, Learn / Match / practice tests, study plans with a drag-and-drop calendar,
 mind maps, tasks, a focus timer with white/pink/brown noise, and more.
 
-This repository is the **installable phone and tablet version** (a Progressive Web App).
-Open it in Chrome on Android and choose **⋮ → Install app**.
+## 💻 Download for your laptop
+
+### **[➜ the-common-room.github.io/common-room/download.html](https://the-common-room.github.io/common-room/download.html)**
+
+- **Install the app** (recommended): one click in Chrome or Edge on Windows, Mac, Chromebook or Linux. It gets its own window and a Start menu or Dock shortcut, works offline, and updates itself.
+- **Download the file**: one `.html` file. Double-click it to open The Common Room in your browser, even with no internet.
+
+## 📱 Phones and tablets
+
+Open **[the-common-room.github.io/common-room](https://the-common-room.github.io/common-room/)** and tap **📲 Install app**
+(or in Chrome: **⋮ → Install app**; on iPhone in Safari: **Share → Add to Home Screen**).
 
 - Private profiles with password-encrypted data on the device
 - Optional cloud sync through your own Supabase project

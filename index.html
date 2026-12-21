@@ -3556,7 +3556,7 @@ A.install=async el=>{
  const installed=()=>matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: window-controls-overlay)').matches||navigator.standalone===true;
  let deferred=null;
  go.textContent=mobile?'📲 Install app':'💻 Install app';
- const show=()=>{box.hidden=installed()||localStorage.getItem('cr_instdismiss')==='1';};
+ const show=()=>{box.hidden=location.protocol==='file:'||installed()||localStorage.getItem('cr_instdismiss')==='1';};
  addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;show();});
  addEventListener('appinstalled',()=>{deferred=null;box.hidden=true;});
  x.onclick=()=>{localStorage.setItem('cr_instdismiss','1');box.hidden=true;};
