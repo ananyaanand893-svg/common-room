@@ -1,0 +1,48 @@
+<style>
+#crinst{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));z-index:200;display:flex;align-items:center;gap:2px;background:var(--ac);color:#1d1408;border-radius:999px;box-shadow:0 6px 22px rgba(0,0,0,.35);font:600 15px var(--ui)}
+#crinst[hidden],#crhelp[hidden]{display:none!important}
+#crinst button{all:unset;cursor:pointer;padding:11px 8px 11px 18px}
+#crinst button.x{padding:11px 14px 11px 6px;opacity:.7}
+#crinst button:focus-visible{outline:3px solid var(--tx);border-radius:999px}
+#crhelp{position:fixed;inset:0;z-index:210;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:20px}
+#crhelp .crbx{background:var(--card);color:var(--tx);border:1px solid var(--line);border-radius:var(--r);max-width:440px;width:100%;padding:22px 22px 18px;font:16px/1.55 var(--ui)}
+#crhelp h2{margin:0 0 8px;font:700 20px var(--font)}
+#crhelp ol{padding-left:22px;margin:8px 0}
+#crhelp .crrow{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
+#crhelp .crrow button{position:static;width:auto;cursor:pointer;border-radius:10px;padding:9px 14px;font:600 15px var(--ui);border:1px solid var(--line);background:var(--card2);color:var(--tx)}
+#crhelp .crrow button.crok{background:var(--ac);color:#1d1408;border-color:transparent}
+@media (max-width:760px){#crinst{bottom:max(84px,env(safe-area-inset-bottom))}}
+</style>
+<div id="crinst" hidden><button type="button" class="go" aria-label="Install The Common Room on this device"></button><button type="button" class="x" aria-label="Hide install button">✕</button></div>
+<div id="crhelp" hidden role="dialog" aria-modal="true" aria-labelledby="crhelpt"><div class="crbx"><h2 id="crhelpt"></h2><div class="crtx"></div><div class="crrow"><button type="button" class="crcp">📋 Copy link</button><button type="button" class="crok">Got it</button></div></div></div>
+<script>
+(()=>{
+ const box=document.getElementById('crinst'),go=box.querySelector('.go'),x=box.querySelector('.x'),help=document.getElementById('crhelp');
+ const ua=navigator.userAgent,mobile=/Android|iPhone|iPad|iPod/i.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+ const installed=()=>matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: window-controls-overlay)').matches||navigator.standalone===true;
+ let deferred=null;
+ go.textContent=mobile?'📲 Install app':'💻 Install app';
+ const show=()=>{box.hidden=location.protocol==='file:'||installed()||localStorage.getItem('cr_instdismiss')==='1';};
+ addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;show();});
+ addEventListener('appinstalled',()=>{deferred=null;box.hidden=true;});
+ x.onclick=()=>{localStorage.setItem('cr_instdismiss','1');box.hidden=true;};
+ function steps(){
+  const edge=/Edg\//.test(ua),firefox=/Firefox\//.test(ua),safari=/Safari\//.test(ua)&&!/Chrome|Chromium|Edg\//.test(ua),ios=/iPhone|iPad|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),android=/Android/.test(ua);
+  if(ios)return['Add to your Home Screen','<ol><li>Open this page in <b>Safari</b>.</li><li>Tap <b>Share</b> (the square with an arrow).</li><li>Tap <b>Add to Home Screen</b>, then <b>Add</b>.</li></ol>'];
+  if(android)return['Install on this phone','<ol><li>Tap the <b>⋮</b> menu in Chrome.</li><li>Tap <b>Install app</b> (or <b>Add to Home screen</b>).</li></ol>'];
+  if(firefox)return['Install on this computer','<p>Firefox can’t install web apps. Open this page in <b>Chrome</b> or <b>Edge</b> and click <b>💻 Install app</b> there.</p><p class="mut">Tip: use <b>Copy link</b> below, then paste it into Chrome or Edge.</p>'];
+  if(safari)return['Install on this Mac','<ol><li>In Safari’s menu bar, click <b>File</b>.</li><li>Choose <b>Add to Dock…</b>, then <b>Add</b>.</li></ol><p class="mut">Needs macOS Sonoma or newer. On older Macs, use Chrome or Edge instead.</p>'];
+  if(edge)return['Install on this computer','<ol><li>Click the <b>install icon</b> at the right end of the address bar, or</li><li>Open the <b>…</b> menu → <b>Apps</b> → <b>Install this site as an app</b>.</li></ol>'];
+  return['Install on this computer','<ol><li>Click the <b>install icon</b> at the right end of the address bar (a screen with a ⬇️), or</li><li>Open the <b>⋮</b> menu → <b>Cast, save and share</b> → <b>Install page as app</b>.</li></ol><p class="mut">Already installed? Look for <b>The Common Room</b> in your Start menu, Launchpad or apps list.</p>'];
+ }
+ go.onclick=async()=>{
+  if(deferred){const d=deferred;deferred=null;d.prompt();try{const r=await d.userChoice;if(r.outcome==='accepted')box.hidden=true;}catch(e){}return;}
+  const [t,h]=steps();help.querySelector('h2').textContent=t;help.querySelector('.crtx').innerHTML=h;help.hidden=false;help.querySelector('.crok').focus();
+ };
+ help.querySelector('.crok').onclick=()=>{help.hidden=true;go.focus();};
+ help.onclick=e=>{if(e.target===help)help.hidden=true;};
+ addEventListener('keydown',e=>{if(e.key==='Escape'&&!help.hidden)help.hidden=true;});
+ help.querySelector('.crcp').onclick=async e=>{const u=location.origin+location.pathname;try{await navigator.clipboard.writeText(u);e.target.textContent='✅ Copied';}catch(_){prompt('Copy this link:',u);}};
+ show();
+})();
+</script>
