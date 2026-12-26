@@ -17,7 +17,8 @@ Open **[the-common-room.github.io/common-room](https://the-common-room.github.io
 (or in Chrome: **⋮ → Install app**; on iPhone in Safari: **Share → Add to Home Screen**).
 
 - Private profiles with password-encrypted data on the device
-- Optional cloud sync through your own Supabase project
+- Automatic backup: daily snapshots, plus a backup file that updates itself (save it in your Google Drive or OneDrive folder)
+- No cloud account needed: nothing is sent anywhere
 - Works offline
 
 See **[ANDROID_SETUP.md](ANDROID_SETUP.md)** for hosting, installing and sign-in details.

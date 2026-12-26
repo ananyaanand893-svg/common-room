@@ -31,14 +31,15 @@ The app needs a secure `https://` web address before Android will install it.
 
 ## Signing in
 - **Email and password:** create an account with your email, name and password, and sign in with your email after that.
-- **Same account everywhere:** every phone, tablet and laptop only asks for your **email and password**, and your notes follow you.
+- **One account per device:** each phone, tablet and laptop has its own private account. To bring your notes to a new device, use a backup file (see below).
 - **Private on each device:** your notes on each device are encrypted with your password.
   Your notes are **encrypted with your password** on the device. If you forget it, the
   profile can't be unlocked, so choose something memorable.
 - **Keep me signed in:** skip the password on your own phone. Use **🔒 Sign out** on a shared tablet.
-- **Cloud sync (optional):** in **Settings → ☁️ Cloud sync** you can sign in with email to keep
-  your phone, tablet and computer in step. It uses a free **Supabase** project you create.
-  The app shows the full setup steps and the one piece of SQL to paste in.
+- **Backup & sync:** nothing goes to any cloud service. In **Settings → Backup & sync** the app
+  keeps daily snapshots, and on a laptop it can keep a backup file up to date by itself (save it in
+  your Google Drive or OneDrive folder to have a copy in the cloud). To move to another device,
+  save a backup there and choose **📦 Restore a backup** on the sign-in screen.
 
 ## What works in the phone app
 Everything except the AI helpers: notes (with the Docs-style toolbar), flashcards, Learn,
